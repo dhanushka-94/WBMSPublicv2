@@ -33,7 +33,7 @@ class MeterReadingApiController extends Controller
 
             $divisionNames = $user->routeDivisions()->orderBy('divisions.name')->pluck('divisions.name');
             $customers = $user->assignedRouteCustomers()
-                ->with(['waterMeters', 'customerType'])
+                ->with(['waterMeters', 'customerType', 'division'])
                 ->orderBy('account_number')
                 ->get()
                 ->map(function ($customer) use ($divisionNames) {
@@ -49,6 +49,8 @@ class MeterReadingApiController extends Controller
                         'profile_photo_url' => $customer->profile_photo ? $customer->profile_photo_url : null,
                         'customer_type' => $customer->billingCategory(),
                         'wallet_balance' => round((float) $customer->wallet_balance, 2),
+                        'division_id' => $customer->division_id,
+                        'division' => $customer->apiDivision(),
                         'area' => null,
                         'route' => $divisionNames->join(', ') ?: null,
                         'meter' => $waterMeter ? [
@@ -264,6 +266,8 @@ class MeterReadingApiController extends Controller
             $responseData = [
                 'reading_id' => $meterReading->id,
                 'customer' => [
+                    'division_id' => $customer->division_id,
+                    'division' => $customer->apiDivision(),
                     'name' => $customer->full_name,
                     'connection_number' => $customer->account_number,
                     'address' => $customer->full_address,
@@ -401,6 +405,7 @@ class MeterReadingApiController extends Controller
         try {
             $customer = Customer::with([
                 'customerType',
+                'division',
                 'waterMeters' => function($query) {
                     $query->where('status', 'active')->first();
                 }, 
@@ -430,6 +435,8 @@ class MeterReadingApiController extends Controller
                     'profile_photo_url' => $customer->profile_photo ? $customer->profile_photo_url : null,
                     'customer_type' => $customer->billingCategory(),
                     'wallet_balance' => round((float) $customer->wallet_balance, 2),
+                    'division_id' => $customer->division_id,
+                    'division' => $customer->apiDivision(),
                     'area' => null, // Area not implemented yet
                     'route' => null, // Route not implemented yet
                     'status' => $customer->status,
@@ -490,7 +497,7 @@ class MeterReadingApiController extends Controller
                 ], 400);
             }
 
-            $customers = Customer::with(['waterMeters', 'customerType'])
+            $customers = Customer::with(['waterMeters', 'customerType', 'division'])
                 ->where(function($q) use ($query) {
                     $q->where('first_name', 'LIKE', "%{$query}%")
                       ->orWhere('last_name', 'LIKE', "%{$query}%")
@@ -505,6 +512,8 @@ class MeterReadingApiController extends Controller
                     $waterMeter = $customer->waterMeter;
                     return [
                         'id' => $customer->id,
+                        'division_id' => $customer->division_id,
+                        'division' => $customer->apiDivision(),
                         'connection_number' => $customer->account_number,
                         'name' => $customer->full_name,
                         'address' => $customer->full_address,
@@ -1014,6 +1023,8 @@ class MeterReadingApiController extends Controller
             'maps_url' => $hasLocation ? $meter->getGoogleMapsUrl() : null,
             'customer' => $meter->customer ? [
                 'id' => $meter->customer->id,
+                'division_id' => $meter->customer->division_id,
+                'division' => $meter->customer->apiDivision(),
                 'name' => $meter->customer->full_name,
                 'account_number' => $meter->customer->account_number,
                 'profile_photo_url' => $meter->customer->profile_photo ? $meter->customer->profile_photo_url : null,
@@ -1247,6 +1258,8 @@ class MeterReadingApiController extends Controller
                     ],
                     'customer' => $meter->customer ? [
                         'id' => $meter->customer->id,
+                        'division_id' => $meter->customer->division_id,
+                        'division' => $meter->customer->apiDivision(),
                         'account_number' => $meter->customer->account_number,
                         'name' => $meter->customer->full_name,
                         'address' => $meter->customer->full_address,

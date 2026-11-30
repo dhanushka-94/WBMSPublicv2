@@ -59,6 +59,19 @@ class Customer extends Model
         return $this->belongsTo(Division::class);
     }
 
+    /**
+     * The customer's division as the mobile app receives it: id, short code and name.
+     * Null when the customer has no division. Match it to GET /divisions by id.
+     */
+    public function apiDivision(): ?array
+    {
+        $division = $this->division;
+
+        return $division
+            ? ['id' => $division->id, 'code' => $division->custom_id, 'name' => $division->name]
+            : null;
+    }
+
     public function customerType(): BelongsTo
     {
         return $this->belongsTo(CustomerType::class);

@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\DivisionApiController;
 use App\Http\Controllers\Api\MeterReadingApiController;
 use App\Http\Controllers\Api\PaymentApiController;
 use App\Models\SystemConfiguration;
@@ -239,6 +240,9 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
         });
     });
     
+    // Divisions (reference list, no reader-app maintenance gate)
+    Route::get('/divisions', [DivisionApiController::class, 'index']);
+
     // Utility routes
     Route::prefix('utils')->group(function () {
         // Get areas and routes for filtering
@@ -254,17 +258,8 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
             ]);
         });
         
-        Route::get('/routes', function (Request $request) {
-            // Route functionality not implemented yet
-            // TODO: Add route column to customers table or implement route management
-            $routes = collect(); // Empty collection for now
-                
-            return response()->json([
-                'success' => true,
-                'data' => $routes,
-                'message' => 'Route functionality not implemented yet'
-            ]);
-        });
+        // Routes are the divisions (same list as /divisions, active only by default)
+        Route::get('/routes', [DivisionApiController::class, 'index']);
         
         // System information
         Route::get('/system-info', function () {

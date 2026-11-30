@@ -2,6 +2,18 @@
 
 return [
     [
+        'version' => '2.6.35',
+        'date' => '30 November 2026',
+        'title' => 'Division list for the reader app',
+        'changes' => [
+            'New API: GET /api/v1/divisions returns each division with its id, short code, name, description, whether it is active, and how many customers it has. Names are sorted A to Z.',
+            'The filter active=1 (the default) returns active divisions only. active=0 returns inactive divisions only, and active=all returns every division.',
+            'GET /api/v1/utils/routes used to return an empty placeholder. It now returns the same list as /divisions, because routes are divisions.',
+            'The mobile API documentation lists the new endpoint.',
+            'Customer responses in the reader and payment API now include division_id and division (id, code, name, or null). The app matches them to /divisions by id. This covers route/today, customer details and search, meter location, QR lookup, the reader submit response, and the payment customer search, bills and history.',
+        ],
+    ],
+    [
         'version' => '2.6.34',
         'date' => '30 November 2026',
         'title' => 'Send or resend bill and receipt SMS from the pages where you see them',

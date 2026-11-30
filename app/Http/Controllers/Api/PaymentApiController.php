@@ -110,6 +110,8 @@ class PaymentApiController extends Controller
                         'id' => $customer->id,
                         'name' => $customer->full_name,
                         'account_number' => $customer->account_number,
+                        'division_id' => $customer->division_id,
+                        'division' => $customer->apiDivision(),
                         'address' => $customer->full_address,
                         'phone' => $customer->phone,
                         'profile_photo_url' => $customer->profile_photo ? $customer->profile_photo_url : null,
@@ -393,6 +395,8 @@ class PaymentApiController extends Controller
                         'id' => $customer->id,
                         'name' => $customer->full_name,
                         'account_number' => $customer->account_number,
+                        'division_id' => $customer->division_id,
+                        'division' => $customer->apiDivision(),
                         'profile_photo_url' => $customer->profile_photo ? $customer->profile_photo_url : null,
                     ],
                     'payments' => $payments,
@@ -440,7 +444,7 @@ class PaymentApiController extends Controller
                     ->orWhere('nic', 'LIKE', "%{$search}%");
             })
             ->where('status', 'active')
-            ->with(['bills' => function ($query) {
+            ->with(['division', 'bills' => function ($query) {
                 $query->whereIn('status', ['generated', 'sent', 'overdue'])
                     ->where('balance_amount', '>', 0);
             }])
@@ -456,6 +460,8 @@ class PaymentApiController extends Controller
                     'id' => $customer->id,
                     'name' => $customer->full_name,
                     'account_number' => $customer->account_number,
+                    'division_id' => $customer->division_id,
+                    'division' => $customer->apiDivision(),
                     'phone' => $customer->phone,
                     'address' => $customer->full_address,
                     'profile_photo_url' => $customer->profile_photo ? $customer->profile_photo_url : null,
