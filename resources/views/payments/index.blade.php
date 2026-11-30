@@ -45,6 +45,7 @@
                         <th class="px-4 py-3">Bill</th>
                         <th class="px-4 py-3">Method</th>
                         <th class="px-4 py-3 text-right">Amount</th>
+                        <th class="px-4 py-3">Receipt SMS</th>
                         <th class="px-4 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
@@ -76,6 +77,16 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3">
+                                @if($payment->isAutoWalletCredit())
+                                    <span class="text-xs text-gray-400">Not needed</span>
+                                @else
+                                    @include('partials.sms-action', [
+                                        'sms' => $payment->receiptSms->first(),
+                                        'customer' => $payment->customer,
+                                        'action' => route('payments.send-sms', $payment),
+                                    ])
+                                @endif                            </td>
+                            <td class="px-4 py-3">
                                 <div class="flex justify-end gap-2">
                                     <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="rounded bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200">Receipt</a>
                                     @if(auth()->user()->isSuperAdmin())
@@ -91,7 +102,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-10 text-center text-gray-500">No payments found.</td>
+                            <td colspan="8" class="px-4 py-10 text-center text-gray-500">No payments found.</td>
                         </tr>
                     @endforelse
                 </tbody>

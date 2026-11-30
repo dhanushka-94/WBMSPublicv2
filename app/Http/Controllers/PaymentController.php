@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Payment;
 use App\Services\BillPaymentService;
+use App\Services\SmsNotificationService;
 use App\Traits\LogsActivity;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,10 +23,11 @@ class PaymentController extends Controller
 
         $payments = Payment::query()
             ->with([
-                'customer:id,account_number,first_name,last_name,title',
+                'customer:id,account_number,first_name,last_name,title,phone',
                 'bill:id,bill_number',
                 'receiver:id,name',
                 'overpaymentEntries',
+                'receiptSms',
             ])
             ->when($query !== '', function ($rows) use ($query) {
                 $like = '%'.$query.'%';
@@ -121,6 +124,44 @@ class PaymentController extends Controller
         }
 
         return view('payments.receipt', compact('payment', 'language', 'format'));
+    }
+
+    /**
+     * Send the receipt SMS for a payment after the fact, for example once the customer's mobile
+     * number has been added or corrected. The Payments page posts a normal form; the receipt page
+     * posts with fetch() so it does not reload (and print) again.
+     */
+    public function sendSms(Request $request, Payment $payment, SmsNotificationService $sms): RedirectResponse|JsonResponse
+    {
+        $again = $request->boolean('again');
+        $result = $sms->sendPaymentReceipt($payment, $again);
+
+        try {
+            $this->logActivity(
+                'payment_receipt_sms',
+                ($result['success'] ? 'Sent' : 'Could not send').' receipt SMS for '.$payment->receipt_number.($again ? ' (send again)' : '').': '.$result['message'],
+                $payment,
+                [
+                    'receipt_number' => $payment->receipt_number,
+                    'success' => (bool) $result['success'],
+                    'send_again' => $again,
+                    'message' => $result['message'],
+                ]
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => (bool) $result['success'],
+                'message' => $result['message'],
+                'already_sent' => (bool) ($result['already_sent'] ?? false),
+                'no_phone' => (bool) ($result['no_phone'] ?? false),
+            ]);
+        }
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
     private function canEditPayments(): bool

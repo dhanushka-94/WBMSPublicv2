@@ -111,6 +111,15 @@ class Bill extends Model
         return $this->hasMany(SmsNotification::class);
     }
 
+    /**
+     * The newest SMS of one type for this bill (new_bill, due_reminder, overdue_alert...).
+     * Eager load smsNotifications on lists so this does not query once per row.
+     */
+    public function latestSms(string $type): ?SmsNotification
+    {
+        return $this->smsNotifications->where('type', $type)->sortByDesc('id')->first();
+    }
+
     // Scopes
     public function scopeDraft($query)
     {

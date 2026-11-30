@@ -227,6 +227,7 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consumption</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SMS</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
@@ -292,7 +293,28 @@
                                         <div class="text-xs text-red-600 mt-1">{{ $bill->getDaysOverdue() }} days overdue</div>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <td class="px-6 py-4">
+                                    @php $canSms = auth()->user()->canSendBillSms(); @endphp
+                                    <div class="text-[11px] font-semibold uppercase text-gray-400">Bill SMS</div>
+                                    @include('partials.sms-action', [
+                                        'sms' => $bill->latestSms('new_bill'),
+                                        'customer' => $bill->customer,
+                                        'action' => route('bills.send-sms', $bill),
+                                        'type' => 'new_bill',
+                                        'sendLabel' => 'Send bill SMS',
+                                        'canSend' => $canSms && ! in_array($bill->status, ['draft', 'cancelled'], true),
+                                    ])
+                                    @if($canSms && $bill->isOverdue() && $bill->balance_amount > 0)
+                                        <div class="mt-2 text-[11px] font-semibold uppercase text-gray-400">Overdue alert</div>
+                                        @include('partials.sms-action', [
+                                            'sms' => $bill->latestSms('overdue_alert'),
+                                            'customer' => $bill->customer,
+                                            'action' => route('bills.send-sms', $bill),
+                                            'type' => 'overdue_alert',
+                                            'sendLabel' => 'Send overdue alert',
+                                        ])
+                                    @endif
+                                </td>                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <div class="flex space-x-2">
                                         <a href="{{ route('bills.show', $bill) }}" class="text-blue-600 hover:text-blue-900" title="View">
                                             <i class="fas fa-eye"></i>
@@ -319,7 +341,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                                <td colspan="8" class="px-6 py-12 text-center text-gray-500">
                                     <i class="fas fa-file-invoice text-4xl mb-4"></i>
                                     <p>No bills found.</p>
                                 </td>

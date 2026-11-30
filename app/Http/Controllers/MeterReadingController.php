@@ -26,7 +26,7 @@ class MeterReadingController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = MeterReading::with(['waterMeter.customer']);
+        $query = MeterReading::with(['waterMeter.customer', 'bill.customer', 'bill.smsNotifications']);
 
         // Search functionality
         if ($request->filled('search')) {
@@ -182,7 +182,7 @@ class MeterReadingController extends Controller
      */
     public function show(MeterReading $reading): View
     {
-        $reading->load(['waterMeter.customer', 'bill', 'reader']);
+        $reading->load(['waterMeter.customer', 'bill.customer', 'bill.smsNotifications', 'reader']);
 
         $customer = $reading->waterMeter?->customer;
         $charges = $customer

@@ -93,6 +93,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('payments/collect', [PaymentCollectionController::class, 'store'])->name('payments.collect.store');
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'print'])->name('payments.receipt');
+    Route::post('payments/{payment}/send-sms', [PaymentController::class, 'sendSms'])->name('payments.send-sms');
     Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
     Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
     Route::delete('payments/{payment}', [PaymentController::class, 'destroy'])->name('payments.destroy');
@@ -194,6 +195,7 @@ Route::middleware(['auth', 'verified', 'system.check'])->group(function () {
     Route::post('bills/other-charge', [BillController::class, 'addDivisionCharge'])->name('bills.other-charge');
     Route::post('bills/{bill}/rebill', [BillController::class, 'rebill'])->name('bills.rebill');
     Route::post('bills/{bill}/send', [BillController::class, 'send'])->name('bills.send');
+    Route::post('bills/{bill}/send-sms', [BillController::class, 'sendSms'])->name('bills.send-sms');
     Route::post('bills/calculate-late-fees', [BillController::class, 'calculateLateFees'])->name('bills.late-fees');
     
     // Meter Reading Management (RESTRICTED)

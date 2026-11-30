@@ -158,6 +158,7 @@
                 </div>
             </div>
             
+            <div class="px-6 pt-4">@include('partials.flash')</div>
             <div class="overflow-x-auto">
                 @if($overdueBills->count() > 0)
                     <table class="min-w-full divide-y divide-gray-200" id="overdueTable">
@@ -172,6 +173,9 @@
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Days Overdue</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact Info</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
+                                @if(auth()->user()->canSendBillSms())
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Overdue SMS</th>
+                                @endif
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
@@ -261,6 +265,17 @@
                                             @endif
                                         </span>
                                     </td>
+                                    @if(auth()->user()->canSendBillSms())
+                                        <td class="px-6 py-4">
+                                            @include('partials.sms-action', [
+                                                'sms' => $bill->latestSms('overdue_alert'),
+                                                'customer' => $bill->customer,
+                                                'action' => route('bills.send-sms', $bill),
+                                                'type' => 'overdue_alert',
+                                                'sendLabel' => 'Send overdue alert',
+                                            ])
+                                        </td>
+                                    @endif
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                         <div class="flex space-x-2">
                                             <a href="{{ route('bills.show', $bill) }}" class="text-blue-600 hover:text-blue-900" title="View Bill">

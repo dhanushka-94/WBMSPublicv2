@@ -54,7 +54,17 @@
                         <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="text-blue-700 hover:text-blue-900">
                             {{ $payment->receipt_number }} — LKR {{ number_format($payment->exactPaidAmount(), 2) }} — {{ $payment->paidOnDisplay() }}
                         </a>
-                        <div class="flex gap-2">
+                        <div class="flex items-start gap-3">
+                            @unless($payment->isAutoWalletCredit())
+                                <div>
+                                    <div class="text-[11px] font-semibold uppercase text-gray-400">Receipt SMS</div>
+                                    @include('partials.sms-action', [
+                                        'sms' => $payment->receiptSms->first(),
+                                        'customer' => $bill->customer,
+                                        'action' => route('payments.send-sms', $payment),
+                                    ])
+                                </div>
+                            @endunless
                             @if(auth()->user()->isSuperAdmin())
                                 <a href="{{ route('payments.edit', $payment) }}" class="rounded bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-200">Edit</a>
                             @endif
@@ -434,6 +444,46 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- SMS messages for this bill -->
+                @if(auth()->user()->canSendBillSms() && ! in_array($bill->status, ['draft', 'cancelled'], true))
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+                    <div class="p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 mb-1">
+                            <i class="fas fa-sms mr-2"></i>SMS to customer
+                        </h3>
+                        <p class="text-sm text-gray-500 mb-4">
+                            Send or resend a message for this bill, for example after adding the customer's mobile number.
+                            @if($bill->customer && $bill->customer->hasSmsPhone())
+                                Sends to {{ $bill->customer->phone }}.
+                            @endif
+                        </p>
+                        <div class="divide-y divide-gray-100">
+                            @php
+                                $billSmsRows = [
+                                    'new_bill' => ['title' => 'Bill SMS', 'send' => 'Send bill SMS', 'show' => true],
+                                    'due_reminder' => ['title' => 'Due reminder', 'send' => 'Send due reminder', 'show' => $bill->balance_amount > 0],
+                                    'overdue_alert' => ['title' => 'Overdue alert', 'send' => 'Send overdue alert', 'show' => $bill->balance_amount > 0 && $bill->isOverdue()],
+                                ];
+                            @endphp
+                            @foreach($billSmsRows as $smsType => $row)
+                                @if($row['show'])
+                                    <div class="flex items-start justify-between gap-3 py-3">
+                                        <div class="text-sm font-medium text-gray-800">{{ $row['title'] }}</div>
+                                        @include('partials.sms-action', [
+                                            'sms' => $bill->latestSms($smsType),
+                                            'customer' => $bill->customer,
+                                            'action' => route('bills.send-sms', $bill),
+                                            'type' => $smsType,
+                                            'sendLabel' => $row['send'],
+                                        ])
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+                @endif
 
                 <!-- Record Payment -->
                 @if($bill->balance_amount > 0)

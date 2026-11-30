@@ -195,6 +195,7 @@
                             <th class="px-4 py-3 text-right">Current</th>
                             <th class="px-4 py-3 text-right">Consumption</th>
                             <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3">Bill SMS</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -208,10 +209,24 @@
                                 <td class="px-4 py-3">
                                     <span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{{ ucfirst($reading->status ?? 'recorded') }}</span>
                                 </td>
+                                <td class="px-4 py-3">
+                                    @if($reading->bill)
+                                        @include('partials.sms-action', [
+                                            'sms' => $reading->bill->latestSms('new_bill'),
+                                            'customer' => $customer,
+                                            'action' => route('bills.send-sms', $reading->bill),
+                                            'type' => 'new_bill',
+                                            'sendLabel' => 'Send bill SMS',
+                                            'canSend' => auth()->user()->canSendBillSms() && ! in_array($reading->bill->status, ['draft', 'cancelled'], true),
+                                        ])
+                                    @else
+                                        <span class="text-xs text-slate-400">No bill yet</span>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-10 text-center text-slate-500">No meter readings yet for this customer.</td>
+                                <td colspan="7" class="px-4 py-10 text-center text-slate-500">No meter readings yet for this customer.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -276,6 +291,7 @@
                                 <th class="px-4 py-2">Status</th>
                                 <th class="px-4 py-2 text-right">Total</th>
                                 <th class="px-4 py-2 text-right">Balance</th>
+                                <th class="px-4 py-2">Bill SMS</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
@@ -290,9 +306,19 @@
                                     </td>
                                     <td class="px-4 py-2 text-right">Rs. {{ number_format($bill->total_amount, 2) }}</td>
                                     <td class="px-4 py-2 text-right font-semibold">Rs. {{ number_format($bill->balance_amount, 2) }}</td>
+                                    <td class="px-4 py-2">
+                                        @include('partials.sms-action', [
+                                            'sms' => $bill->latestSms('new_bill'),
+                                            'customer' => $customer,
+                                            'action' => route('bills.send-sms', $bill),
+                                            'type' => 'new_bill',
+                                            'sendLabel' => 'Send bill SMS',
+                                            'canSend' => auth()->user()->canSendBillSms() && ! in_array($bill->status, ['draft', 'cancelled'], true),
+                                        ])
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">No bills match these filters.</td></tr>
+                                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No bills match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -354,6 +380,7 @@
                                 <th class="px-4 py-2">Bill</th>
                                 <th class="px-4 py-2">Method</th>
                                 <th class="px-4 py-2 text-right">Amount</th>
+                                <th class="px-4 py-2">Receipt SMS</th>
                                 <th class="px-4 py-2 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -376,12 +403,23 @@
                                             <div class="text-xs font-normal text-indigo-600">Bill Rs. {{ number_format($payment->amount, 2) }} · Wallet +Rs. {{ number_format($payment->walletAddedAmount(), 2) }}</div>
                                         @endif
                                     </td>
+                                    <td class="px-4 py-2">
+                                        @if($payment->isAutoWalletCredit())
+                                            <span class="text-xs text-slate-400">Not needed</span>
+                                        @else
+                                            @include('partials.sms-action', [
+                                                'sms' => $payment->receiptSms->first(),
+                                                'customer' => $customer,
+                                                'action' => route('payments.send-sms', $payment),
+                                            ])
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-2 text-right">
                                         <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="text-xs font-medium text-slate-700 hover:text-slate-900">Receipt</a>
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No payments match these filters.</td></tr>
+                                <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">No payments match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

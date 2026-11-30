@@ -28,6 +28,7 @@
     </div>
 
     <div class="mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        @include('partials.flash')
         <!-- Statistics Cards -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
             <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
@@ -199,6 +200,7 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consumption</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reader</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Bill SMS</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                         </tr>
                     </thead>
@@ -273,6 +275,21 @@
                                         {{ ucfirst($reading->status) }}
                                     </span>
                                 </td>
+                                <td class="px-6 py-4">
+                                    @if($reading->bill)
+                                        <div class="text-[11px] text-gray-400">{{ $reading->bill->bill_number }}</div>
+                                        @include('partials.sms-action', [
+                                            'sms' => $reading->bill->latestSms('new_bill'),
+                                            'customer' => $reading->bill->customer,
+                                            'action' => route('bills.send-sms', $reading->bill),
+                                            'type' => 'new_bill',
+                                            'sendLabel' => 'Send bill SMS',
+                                            'canSend' => auth()->user()->canSendBillSms() && ! in_array($reading->bill->status, ['draft', 'cancelled'], true),
+                                        ])
+                                    @else
+                                        <span class="text-xs text-gray-400">No bill yet</span>
+                                    @endif
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <div class="flex space-x-2">
                                         @if($reading && $reading->id)
@@ -307,7 +324,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                                <td colspan="8" class="px-6 py-12 text-center text-gray-500">
                                     <i class="fas fa-clipboard-list text-4xl mb-4"></i>
                                     <p>No meter readings found.</p>
                                 </td>

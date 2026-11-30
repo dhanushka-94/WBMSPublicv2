@@ -11,6 +11,7 @@ use App\Models\WaterMeter;
 use App\Models\Bill;
 use App\Models\MeterReading;
 use App\Models\WalletEntry;
+use App\Services\NotifyLkSmsService;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -295,6 +296,7 @@ class CustomerController extends Controller
         ];
 
         $customerBills = $customer->bills()
+            ->with('smsNotifications')
             ->when($billFilters['bill_q'] !== '', function ($query) use ($billFilters) {
                 $like = '%'.$billFilters['bill_q'].'%';
                 $query->where('bill_number', 'like', $like);
@@ -308,7 +310,7 @@ class CustomerController extends Controller
             ->withQueryString();
 
         $customerPayments = $customer->payments()
-            ->with(['bill:id,bill_number', 'receiver:id,name', 'overpaymentEntries'])
+            ->with(['bill:id,bill_number', 'receiver:id,name', 'overpaymentEntries', 'receiptSms'])
             ->when($paymentFilters['payment_q'] !== '', function ($query) use ($paymentFilters) {
                 $like = '%'.$paymentFilters['payment_q'].'%';
                 $query->where(function ($search) use ($like) {
@@ -327,7 +329,7 @@ class CustomerController extends Controller
 
         $customerReadings = MeterReading::query()
             ->whereIn('water_meter_id', $customer->waterMeters()->select('id'))
-            ->with(['waterMeter:id,meter_number'])
+            ->with(['waterMeter:id,meter_number', 'bill.smsNotifications'])
             ->orderByDesc('reading_date')
             ->orderByDesc('id')
             ->paginate(12, ['*'], 'readings_page')
@@ -532,8 +534,25 @@ class CustomerController extends Controller
         // Log the customer update activity
         $this->logModelUpdated($customer, $oldValues);
 
+        $message = 'Customer updated successfully.';
+
+        // A receipt issued while the number was missing never produced an SMS. Point the user at the
+        // Payments page, where each receipt has a "Send SMS" button.
+        $phoneChanged = (string) ($oldValues['phone'] ?? '') !== (string) $customer->phone;
+        if ($phoneChanged && app(NotifyLkSmsService::class)->hasValidPhone((string) $customer->phone)) {
+            $unsent = $customer->payments()
+                ->where('payment_method', '!=', 'wallet')
+                ->whereDoesntHave('receiptSms', fn ($query) => $query->where('status', 'sent'))
+                ->count();
+
+            if ($unsent > 0) {
+                $message .= ' '.$unsent.' payment receipt'.($unsent === 1 ? '' : 's').' for this customer '
+                    .($unsent === 1 ? 'has' : 'have').' no SMS sent yet. Press "Send SMS" next to it in the Payments list below.';
+            }
+        }
+
         return redirect()->route('customers.show', $customer)
-            ->with('success', 'Customer updated successfully.');
+            ->with('success', $message);
     }
 
     /**

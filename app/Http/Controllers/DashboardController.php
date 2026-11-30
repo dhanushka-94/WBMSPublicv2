@@ -232,7 +232,7 @@ class DashboardController extends Controller
     public function overdueReport(): View
     {
         $overdueBills = Bill::overdue()
-            ->with(['customer', 'waterMeter', 'payments.overpaymentEntries'])
+            ->with(['customer', 'waterMeter', 'payments.overpaymentEntries', 'smsNotifications'])
             ->orderBy('due_date', 'asc')
             ->paginate(25);
 

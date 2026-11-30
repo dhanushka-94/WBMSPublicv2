@@ -57,6 +57,10 @@
             border-color: var(--accent);
             color: #fff;
         }
+        .tools button:disabled { opacity: .6; cursor: wait; }
+        .tools .sms-note { flex-basis: 100%; font-size: 13px; }
+        .tools .sms-note.ok { color: #15803d; }
+        .tools .sms-note.bad { color: #b91c1c; }
         .sheet {
             max-width: 720px;
             margin: 16px auto 40px;
@@ -328,7 +332,9 @@
     <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => $language, 'format' => $format === 'thermal' ? 'a4' : 'thermal']) }}">
         {{ $format === 'thermal' ? 'A4' : 'Thermal' }}
     </a>
+    <button type="button" id="send-sms-btn" data-url="{{ route('payments.send-sms', $payment) }}" title="Send this receipt to the customer's mobile number by SMS">Send SMS</button>
     <button type="button" class="primary" onclick="window.print()">Print</button>
+    <span id="send-sms-note" class="sms-note" role="status"></span>
 </div>
 @endunless
 
@@ -426,6 +432,47 @@
 
 @unless($public)
 <script>
+    // "Send SMS" posts in the background so this page does not reload (and print again).
+    (function () {
+        var button = document.getElementById('send-sms-btn');
+        var note = document.getElementById('send-sms-note');
+        if (!button) { return; }
+
+        async function send(again) {
+            var label = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Sending...';
+            try {
+                var response = await fetch(button.dataset.url, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ again: again })
+                });
+                var data = await response.json();
+                note.textContent = data.message || (response.ok ? 'Done.' : 'Could not send the SMS.');
+                note.className = 'sms-note ' + (data.success ? 'ok' : 'bad');
+
+                if (data.already_sent && confirm(data.message + '\n\nSend it again? It is charged again.')) {
+                    button.disabled = false;
+                    button.textContent = label;
+                    return send(true);
+                }
+            } catch (error) {
+                note.textContent = 'Could not reach the server. Try again.';
+                note.className = 'sms-note bad';
+            }
+            button.disabled = false;
+            button.textContent = label;
+        }
+
+        button.addEventListener('click', function () { send(false); });
+    })();
+
     // Only auto-print when a single language is chosen (office thermal / quick print).
     @if($language !== 'all' && $format === 'thermal')
     window.addEventListener('load', function () { window.print(); });

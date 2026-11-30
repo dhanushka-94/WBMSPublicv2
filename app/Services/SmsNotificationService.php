@@ -108,6 +108,207 @@ class SmsNotificationService
     }
 
     /**
+     * Send the receipt SMS for a payment that was already recorded. Used when the customer had no
+     * usable mobile number at the time (so no SMS was created), or the number was wrong.
+     *
+     *  - Never delivered before: a new receipt SMS is created and sent to the customer's current number.
+     *  - Earlier attempt failed: that SMS is resent (to the corrected number if it changed).
+     *  - Already delivered: nothing is sent unless $again is true, because it is charged again.
+     *
+     * Result keys: success, message, and optionally no_phone, disabled, skipped, already_sent, notification.
+     */
+    public function sendPaymentReceipt(Payment $payment, bool $again = false): array
+    {
+        $payment->loadMissing(['bill.customer', 'customer']);
+        $bill = $payment->bill;
+        $customer = $payment->customer ?? $bill?->customer;
+
+        if (!$bill || !$customer) {
+            return ['success' => false, 'message' => 'This payment has no bill or customer, so a receipt SMS cannot be built.'];
+        }
+
+        if ($payment->isAutoWalletCredit()) {
+            return ['success' => false, 'message' => 'This is wallet credit applied automatically, not a payment received. No receipt SMS is sent for it.'];
+        }
+
+        return $this->sendOnDemand(
+            $customer,
+            $bill,
+            'payment_confirmation',
+            'receipt SMS',
+            SmsNotification::where('payment_id', $payment->id),
+            fn () => $this->templateService->paymentConfirmationMessage($bill, $payment->exactPaidAmount(), $payment),
+            ['payment' => $payment],
+            $again
+        );
+    }
+
+    /**
+     * The bill messages staff can send by hand, keyed by SMS type.
+     * 'label' is used inside sentences ("The bill SMS was already delivered...").
+     */
+    public const BILL_SMS_TYPES = [
+        'new_bill' => ['label' => 'bill SMS', 'button' => 'Bill SMS'],
+        'due_reminder' => ['label' => 'due reminder SMS', 'button' => 'Due reminder'],
+        'overdue_alert' => ['label' => 'overdue alert SMS', 'button' => 'Overdue alert'],
+    ];
+
+    /**
+     * Send (or resend) one of the bill messages for a bill that already exists: the new bill SMS,
+     * a payment due reminder or an overdue alert. Same rules as sendPaymentReceipt: a message that
+     * failed is retried, one already delivered is only sent again when $again is true.
+     *
+     * Result keys: success, message, and optionally no_phone, disabled, skipped, already_sent, notification.
+     */
+    public function sendBillSms(Bill $bill, string $type, bool $again = false): array
+    {
+        $info = self::BILL_SMS_TYPES[$type] ?? null;
+        if (!$info) {
+            return ['success' => false, 'message' => 'Unknown SMS type.'];
+        }
+
+        $bill->loadMissing('customer');
+        $customer = $bill->customer;
+
+        if (!$customer) {
+            return ['success' => false, 'message' => 'This bill has no customer, so an SMS cannot be built.'];
+        }
+
+        if (in_array($bill->status, ['draft', 'cancelled'], true)) {
+            return ['success' => false, 'message' => 'This bill is '.$bill->status.', so no SMS is sent for it.'];
+        }
+
+        if ($type !== 'new_bill' && (float) $bill->balance_amount <= 0) {
+            return ['success' => false, 'message' => 'This bill is fully paid, so a '.$info['label'].' is not needed.'];
+        }
+
+        if ($type === 'overdue_alert' && !$bill->isOverdue()) {
+            return ['success' => false, 'message' => 'This bill is not overdue yet, so an overdue alert is not needed.'];
+        }
+
+        $message = fn () => match ($type) {
+            'new_bill' => $this->templateService->newBillMessage($bill),
+            'due_reminder' => $this->templateService->dueReminderMessage($bill),
+            default => $this->templateService->overdueAlertMessage($bill),
+        };
+
+        return $this->sendOnDemand(
+            $customer,
+            $bill,
+            $type,
+            $info['label'],
+            SmsNotification::where('bill_id', $bill->id),
+            $message,
+            [],
+            $again
+        );
+    }
+
+    /**
+     * Shared by the on-demand senders. $history is a query already limited to this bill or payment;
+     * it is narrowed to $type here.
+     *
+     *  - Never delivered before: a new SMS is created and sent to the customer's current number.
+     *  - Earlier attempt failed: that SMS is resent (to the corrected number if it changed).
+     *  - Already delivered: nothing is sent unless $again is true, because it is charged again.
+     */
+    private function sendOnDemand(
+        Customer $customer,
+        Bill $bill,
+        string $type,
+        string $label,
+        $history,
+        \Closure $buildMessage,
+        array $meta,
+        bool $again
+    ): array {
+        $Label = ucfirst($label);
+
+        if (!$this->smsEnabled()) {
+            return ['success' => false, 'disabled' => true, 'message' => 'SMS sending is turned off in SMS Settings.'];
+        }
+
+        if (!SmsTemplate::allows($type)) {
+            return ['success' => false, 'message' => 'This SMS type is turned off in SMS Templates.'];
+        }
+
+        if (!$customer->phone || !$this->smsService->hasValidPhone($customer->phone)) {
+            return [
+                'success' => false,
+                'no_phone' => true,
+                'message' => 'This customer has no valid mobile number. Add it on the customer page, then send the SMS.',
+            ];
+        }
+
+        $history = $history->where('type', $type)->orderByDesc('id')->get();
+        $delivered = $history->firstWhere('status', 'sent');
+
+        if ($history->contains('status', 'pending')) {
+            return ['success' => false, 'skipped' => true, 'message' => 'A '.$label.' is already waiting to be sent.'];
+        }
+
+        if ($delivered) {
+            if (!$again) {
+                return [
+                    'success' => false,
+                    'skipped' => true,
+                    'already_sent' => true,
+                    'message' => 'The '.$label.' was already delivered to '.$delivered->phone_number.' on '
+                        .optional($delivered->sent_at)->format('d M Y, h:i A').'. Use Send again to send it a second time.',
+                ];
+            }
+
+            $result = $this->sendAgain($delivered);
+            if ($result['success']) {
+                $result['message'] = $Label.' sent again to '.($result['notification']->phone_number ?? $customer->phone).'.';
+            }
+
+            return $result;
+        }
+
+        $failed = $history->firstWhere('status', 'failed');
+        if ($failed) {
+            $result = $this->resend($failed);
+            if ($result['success']) {
+                $result['message'] = $Label.' sent to '.($failed->fresh()->phone_number ?? $customer->phone).'.';
+            }
+
+            return $result;
+        }
+
+        $notification = $this->createAndSendNotification(
+            $customer,
+            $type,
+            $buildMessage(),
+            $bill,
+            null,
+            $meta + ['source' => 'manual']
+        );
+
+        if (!$notification) {
+            return ['success' => false, 'message' => 'The '.$label.' could not be created. Check storage/logs for details.'];
+        }
+
+        $notification->refresh();
+
+        if ($notification->status === 'failed') {
+            return [
+                'success' => false,
+                'message' => 'The SMS provider did not accept it: '.$notification->failure_reason,
+                'notification' => $notification,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'message' => $notification->status === 'sent'
+                ? $Label.' sent to '.$notification->phone_number.'.'
+                : $Label.' queued for '.$notification->phone_number.'.',
+            'notification' => $notification,
+        ];
+    }
+
+    /**
      * Send late fee notice
      */
     public function sendLateFeeNotice(Bill $bill, float $lateFeeAmount, ?Carbon $scheduledAt = null): ?SmsNotification

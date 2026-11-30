@@ -46,6 +46,17 @@ class Payment extends Model
         return $this->hasMany(WalletEntry::class);
     }
 
+    /**
+     * Receipt SMS rows for this payment, newest first. A payment has none when the customer
+     * had no usable mobile number at the time.
+     */
+    public function receiptSms(): HasMany
+    {
+        return $this->hasMany(SmsNotification::class)
+            ->where('type', 'payment_confirmation')
+            ->orderByDesc('id');
+    }
+
     public function overpaymentEntries(): HasMany
     {
         return $this->hasMany(WalletEntry::class)

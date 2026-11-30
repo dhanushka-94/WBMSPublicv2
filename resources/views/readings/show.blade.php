@@ -45,6 +45,7 @@
 
     <div class="mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div class="max-w-6xl mx-auto">
+            @include('partials.flash')
             <!-- Reading Status Banner -->
             <div class="mb-8">
                 @php
@@ -234,6 +235,22 @@
                                         </a>
                                     </div>
                                 </div>
+
+                                @if(auth()->user()->canSendBillSms() && ! in_array($reading->bill->status, ['draft', 'cancelled'], true))
+                                    <div class="mt-4 pt-4 border-t border-gray-200 flex items-start justify-between gap-4">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-700"><i class="fas fa-sms mr-1"></i>Bill SMS</p>
+                                            <p class="text-sm text-gray-500">Send or resend the bill message to the customer, for example after adding their mobile number.</p>
+                                        </div>
+                                        @include('partials.sms-action', [
+                                            'sms' => $reading->bill->latestSms('new_bill'),
+                                            'customer' => $reading->bill->customer,
+                                            'action' => route('bills.send-sms', $reading->bill),
+                                            'type' => 'new_bill',
+                                            'sendLabel' => 'Send bill SMS',
+                                        ])
+                                    </div>
+                                @endif
                             @endif
                         </div>
                     </div>

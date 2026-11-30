@@ -113,6 +113,18 @@ class Customer extends Model
         return $this->hasMany(SmsNotification::class);
     }
 
+    /**
+     * True when the saved mobile number is one the SMS provider accepts. Used to decide whether a
+     * Send SMS button is shown or an "Add number" hint.
+     */
+    public function hasSmsPhone(): bool
+    {
+        static $checker = null;
+        $checker ??= app(\App\Services\NotifyLkSmsService::class);
+
+        return filled($this->phone) && $checker->hasValidPhone((string) $this->phone);
+    }
+
     public function connectionEvents(): HasMany
     {
         return $this->hasMany(ConnectionEvent::class)->latest('event_date');

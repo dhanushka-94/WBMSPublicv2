@@ -10,6 +10,9 @@ use App\Models\MeterReading;
 use App\Models\Rate;
 use App\Services\BillPaymentService;
 use App\Services\BillReadingChainService;
+use App\Services\SmsNotificationService;
+use App\Traits\LogsActivity;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Illuminate\View\View;
@@ -22,12 +25,57 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class BillController extends Controller
 {
+    use LogsActivity;
+
+    /**
+     * Send or resend a bill SMS (new bill, due reminder or overdue alert) by hand, for example once
+     * the customer's mobile number has been added or corrected.
+     */
+    public function sendSms(Request $request, Bill $bill, SmsNotificationService $sms): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'type' => 'required|in:'.implode(',', array_keys(SmsNotificationService::BILL_SMS_TYPES)),
+        ]);
+
+        $again = $request->boolean('again');
+        $result = $sms->sendBillSms($bill, $validated['type'], $again);
+
+        try {
+            $this->logActivity(
+                'bill_sms',
+                ($result['success'] ? 'Sent' : 'Could not send').' '.SmsNotificationService::BILL_SMS_TYPES[$validated['type']]['label']
+                    .' for bill '.$bill->bill_number.($again ? ' (send again)' : '').': '.$result['message'],
+                $bill,
+                [
+                    'bill_number' => $bill->bill_number,
+                    'type' => $validated['type'],
+                    'success' => (bool) $result['success'],
+                    'send_again' => $again,
+                    'message' => $result['message'],
+                ]
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => (bool) $result['success'],
+                'message' => $result['message'],
+                'already_sent' => (bool) ($result['already_sent'] ?? false),
+                'no_phone' => (bool) ($result['no_phone'] ?? false),
+            ]);
+        }
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
     /**
      * Display a listing of bills with advanced filtering and search.
      */
     public function index(Request $request): View
     {
-        $query = Bill::with(['customer', 'waterMeter', 'meterReading']);
+        $query = Bill::with(['customer', 'waterMeter', 'meterReading', 'smsNotifications']);
 
         // Search functionality
         if ($request->filled('search')) {
@@ -210,7 +258,7 @@ class BillController extends Controller
      */
     public function show(Bill $bill): View
     {
-        $bill->load(['customer', 'waterMeter', 'meterReading', 'payments.receiver', 'payments.overpaymentEntries']);
+        $bill->load(['customer', 'waterMeter', 'meterReading', 'smsNotifications', 'payments.receiver', 'payments.overpaymentEntries', 'payments.receiptSms']);
         
         return view('bills.show', compact('bill'));
     }

@@ -2,6 +2,21 @@
 
 return [
     [
+        'version' => '2.6.34',
+        'date' => '30 November 2026',
+        'title' => 'Send or resend bill and receipt SMS from the pages where you see them',
+        'changes' => [
+            'If a bill or receipt was made while the customer had no mobile number, no SMS was ever created for it, so adding the number later did nothing. You can now send it afterwards.',
+            'Payments page and the receipt page: Receipt SMS shows Sent (with the number and time), Failed (with the reason from the SMS provider), Waiting to send, or Not sent, with a Send SMS, Resend or Send again button. The receipt page button sends in the background, so the receipt does not reload or print again.',
+            'Bill Details: a new "SMS to customer" box has Bill SMS, Due reminder and Overdue alert, each with its status and button. Each receipt listed on the bill also has its Receipt SMS button.',
+            'Bills list, Meter Readings list and reading page, the customer page (Meter Readings, Bills and Payments), and the Overdue report each show the SMS status with a button, so you do not have to open the SMS pages.',
+            'A message already delivered is not sent twice by mistake. Send again asks you first, because it is charged again. A failed one is retried on the same message and uses the customer\'s latest number.',
+            'Due reminders are only offered for bills with a balance, and overdue alerts only for overdue bills. Draft and cancelled bills send nothing. A message type turned off in SMS Templates cannot be sent.',
+            'Customers with no valid mobile number show "No valid mobile number" with an Add number link. After you save a new number, the message tells you how many of their receipts have no SMS yet.',
+            'Cashiers can send receipt SMS only. Bill SMS buttons are for Super Admin, Admin, Billing Officer and Staff. Every send is written to the activity log.',
+        ],
+    ],
+    [
         'version' => '2.6.33',
         'date' => '28 November 2026',
         'title' => 'SMS cost is set in SMS Settings, with a history of changes',

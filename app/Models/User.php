@@ -127,6 +127,15 @@ class User extends Authenticatable
     }
 
     /**
+     * Roles that may send or resend bill SMS by hand (new bill, due reminder, overdue alert).
+     * Receipt SMS is separate: cashiers can send those from the Payments pages.
+     */
+    public function canSendBillSms(): bool
+    {
+        return in_array($this->role, ['super_admin', 'admin', 'billing_officer', 'staff'], true);
+    }
+
+    /**
      * Check if user is manager
      */
     public function isManager(): bool
