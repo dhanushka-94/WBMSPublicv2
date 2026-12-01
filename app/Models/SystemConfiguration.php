@@ -114,6 +114,53 @@ class SystemConfiguration extends Model
     }
 
     /**
+     * Next system billing date for the default billing day, the same date the dashboard counts down to.
+     * Once the billing day has started (midnight) the next one is the following month.
+     * A day the month does not have (for example the 31st in February) falls on the last day of that month.
+     */
+    public static function nextSystemBillingDate(?int $billingDay = null): \Carbon\Carbon
+    {
+        $billingDay = max(1, min(31, $billingDay ?? static::getDefaultBillingDay()));
+        $today = \Carbon\Carbon::today();
+
+        $candidate = static::billingDateInMonth($today->copy()->startOfMonth(), $billingDay);
+
+        if ($candidate->lte($today)) {
+            $candidate = static::billingDateInMonth($today->copy()->startOfMonth()->addMonth(), $billingDay);
+        }
+
+        return $candidate;
+    }
+
+    private static function billingDateInMonth(\Carbon\Carbon $monthStart, int $billingDay): \Carbon\Carbon
+    {
+        return $monthStart->copy()->day(min($billingDay, $monthStart->daysInMonth))->startOfDay();
+    }
+
+    /**
+     * System billing date details for the dashboard and the API.
+     */
+    public static function billingInfo(): array
+    {
+        $day = static::getDefaultBillingDay();
+        $next = static::nextSystemBillingDate($day);
+        $today = \Carbon\Carbon::today();
+
+        $suffix = in_array($day % 100, [11, 12, 13], true)
+            ? 'th'
+            : (['1' => 'st', '2' => 'nd', '3' => 'rd'][(string) ($day % 10)] ?? 'th');
+
+        return [
+            'default_billing_day' => $day,
+            'billing_day_label' => $day.$suffix.' of each month',
+            'next_billing_date' => $next->toDateString(),
+            'days_until_billing' => (int) $today->diffInDays($next, false),
+            'is_billing_today' => $today->day === min($day, $today->daysInMonth),
+            'server_date' => $today->toDateString(),
+        ];
+    }
+
+    /**
      * Set default billing day
      */
     public static function setDefaultBillingDay(int $day): void

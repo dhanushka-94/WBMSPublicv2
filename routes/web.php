@@ -18,6 +18,7 @@ use App\Http\Controllers\SmsNotificationController;
 use App\Http\Controllers\MonthlyActiveReportController;
 use App\Http\Controllers\CustomerSummaryReportController;
 use App\Http\Controllers\ReaderRouteReportController;
+use App\Http\Controllers\MissedReadingReportController;
 use App\Http\Controllers\ReaderStatisticsController;
 use App\Http\Controllers\OfficeReportController;
 use App\Http\Controllers\ReportHubController;
@@ -247,6 +248,7 @@ Route::middleware(['auth', 'verified', 'system.check'])->group(function () {
     Route::get('reports/overdue', [DashboardController::class, 'overdueReport'])->name('reports.overdue');
     Route::get('reports/reader-routes', [ReaderRouteReportController::class, 'index'])->name('reports.reader-routes');
     Route::get('reports/reader-statistics', [ReaderStatisticsController::class, 'index'])->name('reports.reader-statistics');
+    Route::get('reports/missed-readings', [MissedReadingReportController::class, 'index'])->name('reports.missed-readings');
     Route::get('reports/office/daily-collection/export', [OfficeReportController::class, 'exportDailyCollection'])
         ->name('reports.office.daily-collection.export');
     Route::get('reports/office/collection-range/export', [OfficeReportController::class, 'exportCollectionRange'])

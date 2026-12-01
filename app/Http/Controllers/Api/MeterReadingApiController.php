@@ -32,11 +32,18 @@ class MeterReadingApiController extends Controller
             $user = Auth::user();
 
             $divisionNames = $user->routeDivisions()->orderBy('divisions.name')->pluck('divisions.name');
-            $customers = $user->assignedRouteCustomers()
+            $routeCustomers = $user->assignedRouteCustomers()
                 ->with(['waterMeters', 'customerType', 'division'])
                 ->orderBy('account_number')
-                ->get()
-                ->map(function ($customer) use ($divisionNames) {
+                ->get();
+
+            // Months missed on each meter (one query for the whole route).
+            $missedByMeter = MeterReading::missedMonthsForMeters(
+                $routeCustomers->map(fn ($c) => $c->waterMeter?->id)->filter()->unique()->values()->all()
+            );
+
+            $customers = $routeCustomers
+                ->map(function ($customer) use ($divisionNames, $missedByMeter) {
                     $waterMeter = $customer->waterMeter;
                     $latestReading = $customer->latestReading;
                     
@@ -68,6 +75,7 @@ class MeterReadingApiController extends Controller
                             'date' => $latestReading->reading_date,
                             'reader' => $latestReading->reader_name,
                         ] : null,
+                        'reading_status' => $this->readingStatus($waterMeter ? ($missedByMeter[$waterMeter->id] ?? []) : []),
                         'status' => $customer->status,
                         'billing_status' => 'active', // Default status since column doesn't exist
                         'last_sync' => now()->toISOString(),
@@ -190,6 +198,22 @@ class MeterReadingApiController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $monthlyLimit,
+                ], 422);
+            }
+
+            $missedMonth = MeterReading::missedMonthMessage($meter->id, $request->reading_date);
+            if ($missedMonth) {
+                $missedMonths = array_map(
+                    fn ($m) => $m->format('Y-m'),
+                    MeterReading::missedMonths($meter->id, $request->reading_date)
+                );
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $missedMonth,
+                    'error_code' => 'missed_month',
+                    'missed_month' => $missedMonths[0] ?? null,
+                    'missed_months' => $missedMonths,
                 ], 422);
             }
 
@@ -336,7 +360,11 @@ class MeterReadingApiController extends Controller
             $successCount = 0;
             $failureCount = 0;
 
-            foreach ($request->readings as $index => $readingData) {
+            // Oldest first, so a batch that includes a missed month and the readings after it
+            // is saved in date order. Keys keep the original row index for the response.
+            $ordered = collect($request->readings)->sortBy(fn ($row) => strtotime($row['reading_date']))->all();
+
+            foreach ($ordered as $index => $readingData) {
                 try {
                     // Create a new request for each reading
                     $subRequest = new Request($readingData);
@@ -398,6 +426,21 @@ class MeterReadingApiController extends Controller
     }
 
     /**
+     * Missed-month status for a meter. A new reading is blocked until the earliest missed month is entered (back-dated).
+     *
+     * @param  array<int, string>  $missedMonths  Y-m values, oldest first
+     */
+    private function readingStatus(array $missedMonths): array
+    {
+        return [
+            'missed_months' => $missedMonths,
+            'missed_count' => count($missedMonths),
+            'must_enter_first' => $missedMonths[0] ?? null,
+            'can_submit_current_month' => $missedMonths === [],
+        ];
+    }
+
+    /**
      * Get customer details for mobile app
      */
     public function getCustomerDetails($customerId): JsonResponse
@@ -453,6 +496,9 @@ class MeterReadingApiController extends Controller
                     'gps_latitude' => $waterMeter->latitude,
                     'gps_longitude' => $waterMeter->longitude,
                 ] : null,
+                'reading_status' => $this->readingStatus(
+                    $waterMeter ? (MeterReading::missedMonthsForMeters([$waterMeter->id])[$waterMeter->id] ?? []) : []
+                ),
                 'recent_readings' => $customer->meterReadings->map(function($reading) {
                     return [
                         'id' => $reading->id,

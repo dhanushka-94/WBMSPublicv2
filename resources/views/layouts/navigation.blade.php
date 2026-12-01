@@ -202,6 +202,7 @@
                             <a href="{{ route('reports.consumption') }}" class="{{ $link }}"><i class="fas fa-chart-line w-4 text-purple-600"></i>Consumption</a>
                             <a href="{{ route('reports.reader-routes') }}" class="{{ $link }}"><i class="fas fa-clipboard-check w-4 text-blue-600"></i>Reader Routes</a>
                             <a href="{{ route('reports.reader-statistics') }}" class="{{ $link }}"><i class="fas fa-chart-pie w-4 text-cyan-600"></i>Reader Statistics</a>
+                            <a href="{{ route('reports.missed-readings') }}" class="{{ $link }}"><i class="fas fa-calendar-times w-4 text-red-600"></i>Missed Readings</a>
                             @foreach(['usage-alerts', 'meter-faults'] as $key)
                                 @php [$label, $icon, $color] = $officeReports[$key]; @endphp
                                 <a href="{{ route('reports.office', $key) }}" class="{{ $link }}"><i class="fas {{ $icon }} w-4 {{ $color }}"></i>{{ $label }}</a>
@@ -315,6 +316,7 @@
                         <a href="{{ route('reports.customer-summary', ['phone' => 'missing']) }}" class="{{ $mobileLink }}"><i class="fas fa-phone-slash w-4"></i>No Phone Number</a>
                         <a href="{{ route('reports.reader-routes') }}" class="{{ $mobileLink }}"><i class="fas fa-clipboard-check w-4"></i>Reader Routes</a>
                         <a href="{{ route('reports.reader-statistics') }}" class="{{ $mobileLink }}"><i class="fas fa-chart-pie w-4"></i>Reader Statistics</a>
+                        <a href="{{ route('reports.missed-readings') }}" class="{{ $mobileLink }}"><i class="fas fa-calendar-times w-4"></i>Missed Readings</a>
                         @foreach($officeReports as $reportKey => [$label, $icon])
                             <a href="{{ route('reports.office', $reportKey) }}" class="{{ $mobileLink }}"><i class="fas {{ $icon }} w-4"></i>{{ $label }}</a>
                         @endforeach

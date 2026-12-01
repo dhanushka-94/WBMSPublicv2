@@ -154,6 +154,11 @@ class MeterReadingController extends Controller
                 return back()->withErrors(['reading_date' => $monthlyLimit])->withInput();
             }
 
+            $missedMonth = MeterReading::missedMonthMessage((int) $request->water_meter_id, $request->reading_date);
+            if ($missedMonth) {
+                return back()->withErrors(['reading_date' => $missedMonth])->withInput();
+            }
+
             // Create the reading
             $reading = MeterReading::create([
                 'water_meter_id' => $request->water_meter_id,
@@ -282,6 +287,18 @@ class MeterReadingController extends Controller
             if ($monthlyLimit) {
                 DB::rollBack();
                 return back()->withErrors(['reading_date' => $monthlyLimit])->withInput();
+            }
+
+            // Moving a reading to another month or meter must not open a missed month.
+            $movesMonth = (int) $reading->water_meter_id !== (int) $request->water_meter_id
+                || Carbon::parse($reading->reading_date)->format('Y-m') !== Carbon::parse($request->reading_date)->format('Y-m');
+            if ($movesMonth) {
+                $gapMessage = MeterReading::missedMonthMessage((int) $request->water_meter_id, $request->reading_date, $reading->id)
+                    ?? MeterReading::vacatedMonthMessage((int) $reading->water_meter_id, $reading->reading_date, $reading->id);
+                if ($gapMessage) {
+                    DB::rollBack();
+                    return back()->withErrors(['reading_date' => $gapMessage])->withInput();
+                }
             }
 
             $previous = $lastReading
@@ -463,7 +480,10 @@ class MeterReadingController extends Controller
             $successCount = 0;
             $errors = [];
 
-            foreach ($request->readings as $index => $readingData) {
+            // Oldest first, so a missed month entered in the same batch is saved before the readings after it.
+            $ordered = collect($request->readings)->sortBy(fn ($row) => strtotime($row['reading_date']))->all();
+
+            foreach ($ordered as $index => $readingData) {
                 try {
                     // Get the water meter
                     $waterMeter = WaterMeter::findOrFail($readingData['water_meter_id']);
@@ -491,6 +511,12 @@ class MeterReadingController extends Controller
                     $monthlyLimit = MeterReading::monthlyLimitMessage((int) $readingData['water_meter_id'], $readingData['reading_date']);
                     if ($monthlyLimit) {
                         $errors[] = "Row " . ($index + 1) . ": {$monthlyLimit}";
+                        continue;
+                    }
+
+                    $missedMonth = MeterReading::missedMonthMessage((int) $readingData['water_meter_id'], $readingData['reading_date']);
+                    if ($missedMonth) {
+                        $errors[] = "Row " . ($index + 1) . ": {$missedMonth}";
                         continue;
                     }
 

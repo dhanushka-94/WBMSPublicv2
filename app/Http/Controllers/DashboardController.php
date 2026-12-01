@@ -344,29 +344,6 @@ class DashboardController extends Controller
      */
     private function calculateNextSystemBillingDate(int $billingDay): Carbon
     {
-        $today = Carbon::now();
-        $currentMonth = $today->month;
-        $currentYear = $today->year;
-        
-        try {
-            // Try to create billing date for current month
-            $billingDate = Carbon::create($currentYear, $currentMonth, $billingDay);
-            
-            // If billing date has passed this month, move to next month
-            if ($billingDate->isPast()) {
-                $billingDate = $billingDate->addMonth();
-            }
-            
-            return $billingDate;
-        } catch (\Exception $e) {
-            // If day doesn't exist in current month (e.g., 31st in February), use last day of month
-            $billingDate = Carbon::create($currentYear, $currentMonth, 1)->endOfMonth();
-            
-            if ($billingDate->isPast()) {
-                $billingDate = $billingDate->addMonth()->endOfMonth();
-            }
-            
-            return $billingDate;
-        }
+        return \App\Models\SystemConfiguration::nextSystemBillingDate($billingDay);
     }
 }

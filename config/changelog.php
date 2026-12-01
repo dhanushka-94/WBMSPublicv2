@@ -2,6 +2,20 @@
 
 return [
     [
+        'version' => '2.6.36',
+        'date' => '1 December 2026',
+        'title' => 'Missed readings by month, and no skipped months',
+        'changes' => [
+            'New report: Reports > Missed Readings by Month. Pick any month to see every active customer with no meter reading in it, with division, phone, address, meter, last reading and outstanding. A table shows every month, and a division breakdown shows the missed count for the chosen month.',
+            'A meter cannot take a new reading while an earlier month on that meter is still missing. Enter the missing month first, back-dated, and then continue. The message names the earliest missing month.',
+            'The same rule applies to the web reading form, the web bulk entry, the mobile app submit, and the mobile offline sync. Offline sync now saves readings oldest first, so a missing month and the readings after it can be sent together.',
+            'Moving an existing reading to another month or meter is blocked if it would leave a month missing. Changing only the values of a reading is not affected.',
+            'Mobile API: the System Billing Date (billing day, next billing date, days left) is now sent by GET /utils/billing-date and inside GET /utils/system-info. It is the same date the dashboard shows.',
+            'Mobile API: new GET /meter-reading/missed-readings/summary (read and missed counts for every month) and GET /meter-reading/missed-readings (customers not read in a month, with search, division filter and paging). Readers see their own route.',
+            'Mobile API: each customer on the route list and in customer details now has reading_status (missed months, and the month to enter first). A blocked submit returns error_code missed_month with the missing months. The API documentation page is updated.',
+        ],
+    ],
+    [
         'version' => '2.6.35',
         'date' => '30 November 2026',
         'title' => 'Division list for the reader app',

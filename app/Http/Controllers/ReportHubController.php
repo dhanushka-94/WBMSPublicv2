@@ -27,6 +27,7 @@ class ReportHubController extends Controller
                     ['Consumption', 'Water usage trends', 'reports.consumption', 'fa-chart-line', 'text-purple-600'],
                     ['Reader Routes', 'Route completion status', 'reports.reader-routes', 'fa-clipboard-check', 'text-blue-600'],
                     ['Reader Statistics', 'Reader activity summary', 'reports.reader-statistics', 'fa-chart-pie', 'text-cyan-600'],
+                    ['Missed Readings by Month', 'Who was missed in each month', 'reports.missed-readings', 'fa-calendar-times', 'text-red-600'],
                     ['Usage Alerts', 'Unusual consumption', 'reports.office', 'fa-bell', 'text-amber-600', 'usage-alerts'],
                     ['Meter Faults', 'Fault and maintenance flags', 'reports.office', 'fa-tools', 'text-orange-600', 'meter-faults'],
                 ],

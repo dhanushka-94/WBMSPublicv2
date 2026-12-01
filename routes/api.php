@@ -5,7 +5,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\DivisionApiController;
 use App\Http\Controllers\Api\MeterReadingApiController;
+use App\Http\Controllers\Api\MissedReadingApiController;
 use App\Http\Controllers\Api\PaymentApiController;
+use App\Http\Controllers\Api\SystemApiController;
 use App\Models\SystemConfiguration;
 
 /*
@@ -81,6 +83,10 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
         Route::get('/customers/{customerId}/history', [MeterReadingApiController::class, 'getMeterHistory']);
         Route::get('/rates', [MeterReadingApiController::class, 'getRates']);
         Route::post('/quote', [MeterReadingApiController::class, 'quoteCharges']);
+
+        // Customers not read in a month (the reader's route; admins may pass scope=all)
+        Route::get('/missed-readings', [MissedReadingApiController::class, 'index']);
+        Route::get('/missed-readings/summary', [MissedReadingApiController::class, 'summary']);
         
         // Reading submission
         Route::post('/submit', [MeterReadingApiController::class, 'submitReading']);
@@ -261,6 +267,9 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
         // Routes are the divisions (same list as /divisions, active only by default)
         Route::get('/routes', [DivisionApiController::class, 'index']);
         
+        // System billing date (default billing day, next billing date, days left)
+        Route::get('/billing-date', [SystemApiController::class, 'billingDate']);
+
         // System information
         Route::get('/system-info', function () {
             return response()->json([
@@ -273,6 +282,7 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
                     'maintenance_mode' => app()->isDownForMaintenance(),
                     'mobile_app_maintenance' => SystemConfiguration::mobileAppMaintenance(),
                     'google_maps_api_key' => SystemConfiguration::googleMapsKey(),
+                    'billing' => SystemConfiguration::billingInfo(),
                 ]
             ]);
         });

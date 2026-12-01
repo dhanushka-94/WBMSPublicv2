@@ -170,6 +170,136 @@ class MeterReading extends Model
         return 'This meter already has a reading for '.$date->format('F Y').'. Only one reading is allowed each month.';
     }
 
+    /**
+     * Months with no reading on this meter, counted from the meter's first reading up to the
+     * month before $beforeDate. Returns the first day of each missing month, oldest first.
+     */
+    public static function missedMonths(int $waterMeterId, $beforeDate, ?int $exceptId = null): array
+    {
+        $limit = \Carbon\Carbon::parse($beforeDate)->startOfMonth();
+
+        $firstDate = static::query()
+            ->where('water_meter_id', $waterMeterId)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->min('reading_date');
+        if (!$firstDate) {
+            return [];
+        }
+
+        $first = \Carbon\Carbon::parse($firstDate)->startOfMonth();
+        if ($first->greaterThanOrEqualTo($limit)) {
+            return [];
+        }
+
+        $monthsWithReadings = static::query()
+            ->where('water_meter_id', $waterMeterId)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->where('reading_date', '>=', $first->toDateString())
+            ->where('reading_date', '<', $limit->toDateString())
+            ->pluck('reading_date')
+            ->map(fn ($d) => \Carbon\Carbon::parse($d)->format('Y-m'))
+            ->unique()
+            ->flip();
+
+        $missed = [];
+        for ($month = $first->copy()->addMonth(); $month->lessThan($limit); $month->addMonth()) {
+            if (!$monthsWithReadings->has($month->format('Y-m'))) {
+                $missed[] = $month->copy();
+            }
+        }
+
+        return $missed;
+    }
+
+    /**
+     * Missed months for many meters in one query: [water_meter_id => ['Y-m', ...]] with only
+     * meters that have at least one missed month. Counts up to the month before $beforeDate
+     * (default: this month).
+     */
+    public static function missedMonthsForMeters(array $waterMeterIds, $beforeDate = null): array
+    {
+        if ($waterMeterIds === []) {
+            return [];
+        }
+
+        $limit = \Carbon\Carbon::parse($beforeDate ?? now())->startOfMonth();
+
+        $monthsByMeter = [];
+        foreach (array_chunk($waterMeterIds, 1000) as $chunk) {
+            $rows = static::query()
+                ->whereIn('water_meter_id', $chunk)
+                ->where('reading_date', '<', $limit->toDateString())
+                ->selectRaw("water_meter_id, DATE_FORMAT(reading_date, '%Y-%m') as ym")
+                ->groupBy('water_meter_id', 'ym')
+                ->get();
+
+            foreach ($rows as $row) {
+                $monthsByMeter[$row->water_meter_id][$row->ym] = true;
+            }
+        }
+
+        $result = [];
+        foreach ($monthsByMeter as $meterId => $months) {
+            $first = \Carbon\Carbon::createFromFormat('!Y-m', min(array_keys($months)));
+            $missed = [];
+            for ($month = $first->copy()->addMonth(); $month->lessThan($limit); $month->addMonth()) {
+                if (!isset($months[$month->format('Y-m')])) {
+                    $missed[] = $month->format('Y-m');
+                }
+            }
+            if ($missed !== []) {
+                $result[$meterId] = $missed;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * A new reading cannot be added while an earlier month on this meter is still missing.
+     * The earliest missing month must be entered (back-dated) first. Returns null when the
+     * reading may be added.
+     */
+    public static function missedMonthMessage(int $waterMeterId, $readingDate, ?int $exceptId = null): ?string
+    {
+        $missed = static::missedMonths($waterMeterId, $readingDate, $exceptId);
+        if ($missed === []) {
+            return null;
+        }
+
+        $thisMonth = \Carbon\Carbon::parse($readingDate)->startOfMonth();
+
+        return 'No reading was recorded for '.$missed[0]->format('F Y').' on this meter. Enter the '.$missed[0]->format('F Y').' reading first (back-dated), then add '.$thisMonth->format('F Y').'.';
+    }
+
+    /**
+     * Moving a reading out of its month must not leave that month empty while the meter
+     * has readings both before and after it. Returns null when the move is allowed.
+     */
+    public static function vacatedMonthMessage(int $waterMeterId, $oldDate, int $exceptId): ?string
+    {
+        $month = \Carbon\Carbon::parse($oldDate)->startOfMonth();
+
+        $others = static::query()
+            ->where('water_meter_id', $waterMeterId)
+            ->where('id', '!=', $exceptId)
+            ->pluck('reading_date')
+            ->map(fn ($d) => \Carbon\Carbon::parse($d)->startOfMonth());
+
+        if ($others->contains(fn ($m) => $m->equalTo($month))) {
+            return null;
+        }
+
+        $hasBefore = $others->contains(fn ($m) => $m->lessThan($month));
+        $hasAfter = $others->contains(fn ($m) => $m->greaterThan($month));
+
+        if ($hasBefore && $hasAfter) {
+            return 'This is the only reading for '.$month->format('F Y').' on this meter, and later months are recorded. Moving it would leave '.$month->format('F Y').' missing.';
+        }
+
+        return null;
+    }
+
     public function markAsBilled(): bool
     {
         $this->status = 'billed';
