@@ -2,6 +2,14 @@
 
 return [
     [
+        'version' => '2.6.43',
+        'date' => '2 December 2026',
+        'title' => 'Process queued SMS every minute via scheduler',
+        'changes' => [
+            'Laravel scheduler now runs queue:work --stop-when-empty every minute so Custom SMS (and other queued jobs) leave Pending without a permanent Supervisor worker. Requires the usual server cron: * * * * * php artisan schedule:run.',
+        ],
+    ],
+    [
         'version' => '2.6.42',
         'date' => '2 December 2026',
         'title' => 'Mobile API sends customer disconnected connection status',
@@ -10,6 +18,7 @@ return [
             'Mobile API documentation updated for the same connection fields on route, search, customer details, QR scan, meter location, and payment search.',
         ],
     ],
+
     [
         'version' => '2.6.41',
         'date' => '2 December 2026',
