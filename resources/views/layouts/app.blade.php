@@ -34,6 +34,24 @@
 
             <!-- Page Content -->
             <main class="flex-grow">
+                @php
+                    $smsWalletBanner = null;
+                    if (auth()->check() && in_array(auth()->user()->role, ['super_admin', 'admin', 'billing_officer', 'staff'], true)) {
+                        $smsWalletBanner = app(\App\Services\SmsWalletService::class)->statusMessage();
+                    }
+                @endphp
+                @if($smsWalletBanner)
+                    <div class="border-b {{ str_contains($smsWalletBanner, 'Rs. 0.00') ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-950' }} px-4 py-2.5 text-sm">
+                        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+                            <span><i class="fas {{ str_contains($smsWalletBanner, 'Rs. 0.00') ? 'fa-ban' : 'fa-exclamation-triangle' }} mr-2"></i>{{ $smsWalletBanner }}</span>
+                            @if(auth()->user()?->isSuperAdmin())
+                                <a href="{{ route('sms.settings') }}" class="font-semibold underline">Top up SMS credit</a>
+                            @else
+                                <a href="{{ route('sms.usage') }}" class="font-semibold underline">View SMS usage</a>
+                            @endif
+                        </div>
+                    </div>
+                @endif
                 @yield('content')
                 @isset($slot)
                     {{ $slot }}

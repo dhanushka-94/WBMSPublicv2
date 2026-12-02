@@ -34,7 +34,7 @@
         <div class="w-full px-6 lg:px-8">
             
             <!-- Statistics Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6 mb-8">
                 <!-- Total Meters -->
                 <div class="bg-white overflow-hidden shadow-lg rounded-xl border border-purple-100 hover:shadow-xl transition-shadow duration-300">
                     <div class="p-6">
@@ -119,16 +119,35 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Disconnected connections -->
+                <a href="{{ route('meters.index', ['connection' => 'disconnected']) }}"
+                   class="bg-white overflow-hidden shadow-lg rounded-xl border border-red-200 hover:shadow-xl transition-shadow duration-300 block">
+                    <div class="p-6">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0">
+                                <div class="flex items-center justify-center h-12 w-12 rounded-xl bg-[#ff0000] text-white shadow-lg">
+                                    <i class="fas fa-plug text-lg"></i>
+                                </div>
+                            </div>
+                            <div class="ml-4">
+                                <p class="text-sm font-semibold text-red-700 uppercase tracking-wider">Disconnected</p>
+                                <p class="text-2xl font-bold text-gray-900">{{ number_format($disconnectedMeters) }}</p>
+                                <p class="text-xs text-red-600 mt-0.5">Click to filter</p>
+                            </div>
+                        </div>
+                    </div>
+                </a>
             </div>
 
             <!-- Search and Filter Section -->
             <div class="bg-white rounded-xl shadow-lg border border-gray-200 p-6 mb-8">
                 @php
-                    $meterFilters = ['search', 'status', 'meter_type', 'maintenance_due', 'division_id', 'customer_type_id', 'assignment', 'location', 'installed_from', 'installed_to', 'reading'];
+                    $meterFilters = ['search', 'status', 'meter_type', 'maintenance_due', 'connection', 'division_id', 'customer_type_id', 'assignment', 'location', 'installed_from', 'installed_to', 'reading'];
                     $meterAdvanced = request()->hasAny(['division_id', 'customer_type_id', 'assignment', 'location', 'installed_from', 'installed_to', 'reading']);
                 @endphp
                 <form method="GET" action="{{ route('meters.index') }}" class="space-y-4">
-                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
                         <!-- Search -->
                         <div class="space-y-2">
                             <label class="block text-sm font-semibold text-gray-700">
@@ -176,6 +195,20 @@
                             <select name="maintenance_due" class="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none transition-colors">
                                 <option value="">All Meters</option>
                                 <option value="1" {{ request('maintenance_due') == '1' ? 'selected' : '' }}>Due for Maintenance</option>
+                            </select>
+                        </div>
+
+                        <!-- Connection (customer) -->
+                        <div class="space-y-2">
+                            <label class="block text-sm font-semibold text-gray-700">
+                                <i class="fas fa-plug mr-1"></i>Connection
+                            </label>
+                            <select name="connection" class="w-full px-4 py-2 border-2 border-gray-200 rounded-lg focus:border-purple-500 focus:outline-none transition-colors">
+                                <option value="">Any connection</option>
+                                <option value="active" @selected(request('connection') === 'active')>Active connection</option>
+                                <option value="disconnected" @selected(request('connection') === 'disconnected')>Disconnected</option>
+                                <option value="suspended" @selected(request('connection') === 'suspended')>Suspended</option>
+                                <option value="inactive" @selected(request('connection') === 'inactive')>Inactive customer</option>
                             </select>
                         </div>
                     </div>
@@ -252,10 +285,36 @@
 
             <!-- Meters Table -->
             <div class="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
-                <div class="bg-gradient-to-r from-purple-500 to-indigo-600 px-6 py-4">
-                    <h3 class="text-lg font-bold text-white">
-                        <i class="fas fa-table mr-2"></i>Water Meters ({{ $meters->total() }})
-                    </h3>
+                <div class="bg-gradient-to-r from-purple-500 to-indigo-600 px-6 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">
+                            <i class="fas fa-table mr-2"></i>Water Meters ({{ number_format($meters->total()) }})
+                        </h3>
+                        <p class="text-purple-100 text-sm mt-0.5">
+                            Showing {{ number_format($meters->firstItem() ?? 0) }}
+                            to {{ number_format($meters->lastItem() ?? 0) }}
+                            of {{ number_format($meters->total()) }} meters
+                            · page {{ $meters->currentPage() }} of {{ max(1, $meters->lastPage()) }}
+                        </p>
+                    </div>
+                    <form method="GET" action="{{ route('meters.index') }}" class="flex items-center gap-2">
+                        @foreach(request()->except(['per_page', 'page']) as $key => $value)
+                            @if(is_array($value))
+                                @foreach($value as $item)
+                                    <input type="hidden" name="{{ $key }}[]" value="{{ $item }}">
+                                @endforeach
+                            @else
+                                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                            @endif
+                        @endforeach
+                        <label for="per_page" class="text-purple-100 text-xs font-medium whitespace-nowrap">Per page</label>
+                        <select id="per_page" name="per_page" onchange="this.form.submit()"
+                                class="rounded-md border-0 bg-white/95 text-sm text-gray-800 py-1.5 pl-2 pr-8 focus:ring-2 focus:ring-white">
+                            @foreach([25, 50, 100] as $size)
+                                <option value="{{ $size }}" @selected((int) request('per_page', 25) === $size)>{{ $size }}</option>
+                            @endforeach
+                        </select>
+                    </form>
                 </div>
 
                 @if($meters->count() > 0)
@@ -267,14 +326,15 @@
                                 <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Customer</th>
                                 <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Specifications</th>
                                 <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Current Reading</th>
-                                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Meter</th>
+                                <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Connection</th>
                                 <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Maintenance</th>
                                 <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @foreach($meters as $meter)
-                            <tr class="hover:bg-gray-50 transition-colors">
+                            <tr class="hover:bg-gray-50 transition-colors {{ ($meter->customer?->status === 'disconnected') ? 'bg-red-50/70' : '' }}">
                                 <td class="px-6 py-4">
                                     <div>
                                         <p class="font-semibold text-gray-900">{{ $meter->meter_number }}</p>
@@ -312,16 +372,19 @@
                                         {{ $meter->status === 'active' ? 'bg-green-100 text-green-700' : 
                                            ($meter->status === 'faulty' ? 'bg-red-100 text-red-700' : 
                                            ($meter->status === 'replaced' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700')) }}">
-                                        @if($meter->status === 'active')
-                                            🟢 Active
-                                        @elseif($meter->status === 'faulty')
-                                            🔴 Faulty
-                                        @elseif($meter->status === 'replaced')
-                                            🔵 Replaced
-                                        @else
-                                            ⚫ Inactive
-                                        @endif
+                                        {{ ucfirst($meter->status) }}
                                     </span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    @if(!$meter->customer)
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">No owner</span>
+                                    @elseif($meter->customer->status === 'disconnected')
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#ff0000] text-white">Disconnected</span>
+                                    @elseif($meter->customer->status === 'active')
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Active</span>
+                                    @else
+                                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">{{ ucfirst($meter->customer->status) }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4">
                                     @if($meter->isDueForMaintenance())
@@ -378,9 +441,20 @@
                     </table>
                 </div>
 
-                <!-- Pagination -->
-                <div class="bg-gray-50 px-6 py-4">
-                    {{ $meters->withQueryString()->links() }}
+                <div class="bg-gray-50 px-4 sm:px-6 py-4 border-t border-gray-200 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <p class="text-sm text-gray-600">
+                        Showing
+                        <span class="font-semibold text-gray-900">{{ number_format($meters->firstItem() ?? 0) }}</span>
+                        –
+                        <span class="font-semibold text-gray-900">{{ number_format($meters->lastItem() ?? 0) }}</span>
+                        of
+                        <span class="font-semibold text-gray-900">{{ number_format($meters->total()) }}</span>
+                    </p>
+                    @if($meters->hasPages())
+                        <div class="w-full overflow-x-auto lg:w-auto">
+                            {{ $meters->onEachSide(2)->links() }}
+                        </div>
+                    @endif
                 </div>
                 @else
                 <div class="text-center py-12">

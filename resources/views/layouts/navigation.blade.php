@@ -24,9 +24,13 @@
     $onOperations = request()->routeIs('operations.*');
     $onReports = request()->routeIs('reports.*');
     $onSms = request()->routeIs('sms.*');
-    $smsFailedCount = (auth()->check() && in_array(auth()->user()->role, ['super_admin', 'admin', 'billing_officer', 'staff'], true))
+    $canSeeSms = auth()->check() && in_array(auth()->user()->role, ['super_admin', 'admin', 'billing_officer', 'staff'], true);
+    $smsFailedCount = $canSeeSms
         ? \App\Models\SmsNotification::where('status', 'failed')->count()
         : 0;
+    $smsWallet = $canSeeSms ? app(\App\Services\SmsWalletService::class) : null;
+    $smsWalletWarn = $smsWallet && $smsWallet->needsAttention();
+    $smsWalletBalance = $smsWallet ? $smsWallet->balance() : null;
     $onSystem = request()->routeIs('users.*', 'reader-routes.*', 'activity-logs.*', 'mobile-api.*', 'about', 'changelog')
         || (request()->routeIs('settings.*') && ! request()->routeIs('settings.rates.*'));
     $mobileSection = match (true) {
@@ -233,9 +237,10 @@
                     <a href="{{ route('sms.bulk') }}" class="{{ $link }}"><i class="fas fa-paper-plane w-4 text-blue-600"></i>Send Custom SMS</a>
                     <a href="{{ route('sms.index') }}" class="{{ $link }}"><i class="fas fa-list w-4 text-blue-600"></i>SMS Logs</a>
                     <a href="{{ route('sms.failed') }}" class="{{ $link }}"><i class="fas fa-exclamation-circle w-4 text-red-600"></i>Failed SMS @if($smsFailedCount > 0)<span class="ms-auto rounded-full bg-red-100 px-2 text-xs font-semibold text-red-700">{{ $smsFailedCount }}</span>@endif</a>
-                    <a href="{{ route('sms.usage') }}" class="{{ $link }}"><i class="fas fa-coins w-4 text-amber-600"></i>SMS Usage &amp; Cost</a>
+                    <a href="{{ route('sms.usage') }}" class="{{ $link }}"><i class="fas fa-coins w-4 text-amber-600"></i>SMS Usage &amp; Cost @if($smsWalletWarn)<span class="ms-auto rounded-full {{ ($smsWalletBalance ?? 0) <= 0 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800' }} px-2 text-xs font-semibold">Rs. {{ number_format($smsWalletBalance ?? 0, 0) }}</span>@endif</a>
+                    <a href="{{ route('sms.topups') }}" class="{{ $link }}"><i class="fas fa-wallet w-4 text-emerald-600"></i>SMS Top Up History</a>
                     @if($isSuperAdmin)
-                    <a href="{{ route('sms.settings') }}" class="{{ $link }}"><i class="fas fa-cog w-4 text-gray-600"></i>SMS Settings</a>
+                    <a href="{{ route('sms.settings') }}" class="{{ $link }}"><i class="fas fa-cog w-4 text-gray-600"></i>SMS Settings @if($smsWalletWarn)<span class="ms-auto text-xs font-semibold text-amber-700">Top up</span>@endif</a>
                     @endif
                 </div>
             </div>
@@ -326,7 +331,8 @@
                         <a href="{{ route('sms.bulk') }}" class="{{ $mobileLink }}"><i class="fas fa-paper-plane w-4"></i>Send Custom SMS</a>
                         <a href="{{ route('sms.index') }}" class="{{ $mobileLink }}"><i class="fas fa-list w-4"></i>SMS Logs</a>
                         <a href="{{ route('sms.failed') }}" class="{{ $mobileLink }}"><i class="fas fa-exclamation-circle w-4"></i>Failed SMS @if($smsFailedCount > 0)<span class="ms-auto rounded-full bg-red-500 px-2 text-xs font-semibold text-white">{{ $smsFailedCount }}</span>@endif</a>
-                        <a href="{{ route('sms.usage') }}" class="{{ $mobileLink }}"><i class="fas fa-coins w-4"></i>SMS Usage &amp; Cost</a>
+                        <a href="{{ route('sms.usage') }}" class="{{ $mobileLink }}"><i class="fas fa-coins w-4"></i>SMS Usage &amp; Cost @if($smsWalletWarn)<span class="ms-auto rounded-full bg-amber-400 px-2 text-xs font-semibold text-amber-950">Low</span>@endif</a>
+                        <a href="{{ route('sms.topups') }}" class="{{ $mobileLink }}"><i class="fas fa-wallet w-4"></i>SMS Top Up History</a>
                         @if($isSuperAdmin)
                         <a href="{{ route('sms.settings') }}" class="{{ $mobileLink }}"><i class="fas fa-cog w-4"></i>SMS Settings</a>
                         @endif

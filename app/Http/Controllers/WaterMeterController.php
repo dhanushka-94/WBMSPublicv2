@@ -52,13 +52,16 @@ class WaterMeterController extends Controller
             $query->dueForMaintenance();
         }
 
-        if ($request->filled('division_id') || $request->filled('customer_type_id')) {
+        if ($request->filled('division_id') || $request->filled('customer_type_id') || $request->filled('connection')) {
             $query->whereHas('customer', function ($customer) use ($request) {
                 if ($request->filled('division_id')) {
                     $customer->where('division_id', $request->input('division_id'));
                 }
                 if ($request->filled('customer_type_id')) {
                     $customer->where('customer_type_id', $request->input('customer_type_id'));
+                }
+                if ($request->filled('connection')) {
+                    $customer->where('status', $request->input('connection'));
                 }
             });
         }
@@ -100,11 +103,16 @@ class WaterMeterController extends Controller
             $query->where('current_reading', '<=', 0);
         }
 
+        $perPage = (int) $request->input('per_page', 25);
+        if (! in_array($perPage, [25, 50, 100], true)) {
+            $perPage = 25;
+        }
+
         $meters = $query->with(['customer', 'meterReadings' => function ($q) {
             $q->latest('reading_date')->limit(1);
         }])
         ->orderBy('created_at', 'desc')
-        ->paginate(25)
+        ->paginate($perPage)
         ->withQueryString();
 
         // Statistics
@@ -113,6 +121,9 @@ class WaterMeterController extends Controller
         $inactiveMeters = WaterMeter::where('status', 'inactive')->count();
         $faultyMeters = WaterMeter::where('status', 'faulty')->count();
         $maintenanceDue = WaterMeter::dueForMaintenance()->count();
+        $disconnectedMeters = WaterMeter::query()
+            ->whereHas('customer', fn ($q) => $q->where('status', 'disconnected'))
+            ->count();
 
         $divisions = Division::active()->orderBy('name')->get();
         $customerTypes = CustomerType::active()->orderBy('name')->get();
@@ -124,6 +135,7 @@ class WaterMeterController extends Controller
             'inactiveMeters',
             'faultyMeters',
             'maintenanceDue',
+            'disconnectedMeters',
             'divisions',
             'customerTypes'
         ));
@@ -499,17 +511,32 @@ class WaterMeterController extends Controller
                 ->groupBy('customer_id')
                 ->pluck('outstanding', 'customer_id');
 
-        $mapMeters = $meters->map(function (WaterMeter $meter) use ($outstandings) {
+        $coordBuckets = [];
+        $mapMeters = $meters->map(function (WaterMeter $meter) use ($outstandings, &$coordBuckets) {
             $latest = $meter->meterReadings->first();
             $outstanding = round((float) ($outstandings[$meter->customer_id] ?? 0), 2);
             $band = $this->outstandingBand($outstanding, (bool) $meter->customer_id);
+            $customerStatus = $meter->customer?->status;
+            $lat = (float) $meter->latitude;
+            $lng = (float) $meter->longitude;
+
+            // Nudge stacked meters so disconnected/active pins at the same GPS are still clickable.
+            $coordKey = round($lat, 5).','.round($lng, 5);
+            $stackIndex = $coordBuckets[$coordKey] ?? 0;
+            $coordBuckets[$coordKey] = $stackIndex + 1;
+            if ($stackIndex > 0) {
+                $angle = $stackIndex * 0.9;
+                $radius = 0.000045 * ceil($stackIndex / 6);
+                $lat += $radius * cos($angle);
+                $lng += $radius * sin($angle);
+            }
 
             return [
                 'id' => $meter->id,
                 'meter_number' => $meter->meter_number,
                 'status' => $meter->status,
-                'latitude' => (float) $meter->latitude,
-                'longitude' => (float) $meter->longitude,
+                'latitude' => $lat,
+                'longitude' => $lng,
                 'address' => $meter->address,
                 'current_reading' => $meter->current_reading !== null ? (float) $meter->current_reading : null,
                 'water_usage' => $latest?->consumption !== null ? (float) $latest->consumption : null,
@@ -517,28 +544,38 @@ class WaterMeterController extends Controller
                 'outstanding' => $outstanding,
                 'outstanding_band' => $band['key'],
                 'outstanding_label' => $band['label'],
-                'pin_color' => $band['pin'],
+                // Disconnected always uses its own bright-red filter bucket (not outstanding colour).
+                'filter_key' => $customerStatus === 'disconnected' ? 'disconnected' : $band['key'],
+                'pin_color' => $customerStatus === 'disconnected' ? 'brightred' : $band['pin'],
                 'owner_name' => $meter->customer?->full_name,
                 'account_number' => $meter->customer?->account_number,
                 'customer_id' => $meter->customer_id,
-                'customer_status' => $meter->customer?->status,
+                'customer_status' => $customerStatus,
                 'search_text' => strtolower(trim(implode(' ', array_filter([
                     $meter->meter_number,
                     $meter->customer?->full_name,
                     $meter->customer?->account_number,
                     $meter->address,
+                    $customerStatus,
                 ])))),
             ];
         })->values();
 
         return view('meters.map', [
             'meters' => $mapMeters,
+            'connectionCounts' => [
+                'all' => $mapMeters->count(),
+                'active' => $mapMeters->where('customer_status', 'active')->count(),
+                'disconnected' => $mapMeters->where('customer_status', 'disconnected')->count(),
+                'other' => $mapMeters->filter(fn ($m) => ! in_array($m['customer_status'], ['active', 'disconnected'], true))->count(),
+            ],
             'legend' => [
-                ['key' => 'clear', 'label' => 'No outstanding', 'pin' => 'green'],
-                ['key' => 'low', 'label' => 'Outstanding ≤ Rs.500', 'pin' => 'yellow'],
-                ['key' => 'medium', 'label' => 'Outstanding ≤ Rs.2,000', 'pin' => 'orange'],
-                ['key' => 'high', 'label' => 'Outstanding > Rs.2,000', 'pin' => 'red'],
-                ['key' => 'unassigned', 'label' => 'No owner', 'pin' => 'purple'],
+                ['key' => 'clear', 'label' => 'No outstanding', 'swatch' => '#16a34a', 'icon' => 'fa-check', 'hint' => 'Paid up'],
+                ['key' => 'low', 'label' => 'Outstanding ≤ Rs.500', 'swatch' => '#ca8a04', 'icon' => 'fa-coins', 'hint' => 'Low due'],
+                ['key' => 'medium', 'label' => 'Outstanding ≤ Rs.2,000', 'swatch' => '#ea580c', 'icon' => 'fa-exclamation', 'hint' => 'Medium due'],
+                ['key' => 'high', 'label' => 'Outstanding > Rs.2,000', 'swatch' => '#db2777', 'icon' => 'fa-exclamation-triangle', 'hint' => 'High due'],
+                ['key' => 'unassigned', 'label' => 'No owner', 'swatch' => '#7c3aed', 'icon' => 'fa-user-slash', 'hint' => 'Unassigned meter'],
+                ['key' => 'disconnected', 'label' => 'Disconnected connection', 'swatch' => '#ff0000', 'icon' => 'fa-plug', 'hint' => 'Disconnected'],
             ],
         ]);
     }
@@ -564,7 +601,7 @@ class WaterMeterController extends Controller
             return ['key' => 'medium', 'label' => 'Medium outstanding', 'pin' => 'orange'];
         }
 
-        return ['key' => 'high', 'label' => 'High outstanding', 'pin' => 'red'];
+        return ['key' => 'high', 'label' => 'High outstanding', 'pin' => 'pink'];
     }
 
     /**

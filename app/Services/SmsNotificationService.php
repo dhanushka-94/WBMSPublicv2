@@ -17,13 +17,16 @@ class SmsNotificationService
 {
     protected NotifyLkSmsService $smsService;
     protected SmsTemplateService $templateService;
+    protected SmsWalletService $wallet;
 
     public function __construct(
         NotifyLkSmsService $smsService,
-        SmsTemplateService $templateService
+        SmsTemplateService $templateService,
+        SmsWalletService $wallet
     ) {
         $this->smsService = $smsService;
         $this->templateService = $templateService;
+        $this->wallet = $wallet;
     }
 
     /**
@@ -401,7 +404,8 @@ class SmsNotificationService
     public function sendCustomNotification(
         Customer $customer,
         string $message,
-        ?Carbon $scheduledAt = null
+        ?Carbon $scheduledAt = null,
+        array $meta = []
     ): ?SmsNotification {
         return $this->createAndSendNotification(
             $customer,
@@ -409,7 +413,7 @@ class SmsNotificationService
             $message,
             null,
             $scheduledAt,
-            ['source' => 'manual', 'queue' => true]
+            array_merge(['source' => 'manual', 'queue' => true], $meta)
         );
     }
 
@@ -523,6 +527,15 @@ class SmsNotificationService
             return ['success' => false, 'disabled' => true, 'message' => 'SMS sending is turned off in SMS Settings.'];
         }
 
+        $segments = max(1, (int) ($notification->segments ?: NotifyLkSmsService::segmentCount((string) $notification->message)));
+        if (! $this->wallet->canAfford($segments)) {
+            return [
+                'success' => false,
+                'no_credit' => true,
+                'message' => 'SMS wallet balance is too low (Rs. '.number_format($this->wallet->balance(), 2).'). Ask a Super Admin to top up SMS credit.',
+            ];
+        }
+
         // Move failed -> pending in one statement so a double click or two staff members cannot send it twice.
         $claimed = SmsNotification::whereKey($notification->id)
             ->where('status', 'failed')
@@ -557,6 +570,15 @@ class SmsNotificationService
 
         if ($original->status !== 'sent') {
             return ['success' => false, 'message' => 'Only delivered messages can be sent again. Use Resend for failed messages.'];
+        }
+
+        $segments = max(1, (int) ($original->segments ?: NotifyLkSmsService::segmentCount((string) $original->message)));
+        if (! $this->wallet->canAfford($segments)) {
+            return [
+                'success' => false,
+                'no_credit' => true,
+                'message' => 'SMS wallet balance is too low (Rs. '.number_format($this->wallet->balance(), 2).'). Ask a Super Admin to top up SMS credit.',
+            ];
         }
 
         // Stops a double click or two staff members from sending it twice at the same moment.
@@ -638,6 +660,18 @@ class SmsNotificationService
             return null;
         }
 
+        $segments = NotifyLkSmsService::segmentCount($message);
+        if (! $this->wallet->canAfford($segments)) {
+            Log::warning('SMS blocked: wallet balance too low', [
+                'balance' => $this->wallet->balance(),
+                'needed' => $this->wallet->costForSegments($segments),
+                'customer_id' => $customer->id,
+                'type' => $type,
+            ]);
+
+            return null;
+        }
+
         try {
             $payment = $meta['payment'] ?? null;
             $notification = SmsNotification::create([
@@ -647,10 +681,11 @@ class SmsNotificationService
                 'receipt_number' => $payment?->receipt_number,
                 'phone_number' => $customer->phone,
                 'message' => $message,
-                'segments' => NotifyLkSmsService::segmentCount($message),
+                'segments' => $segments,
                 'cost_per_segment' => (float) config('sms.cost_per_segment', 0),
                 'type' => $type,
                 'source' => $meta['source'] ?? 'automated',
+                'batch_id' => $meta['batch_id'] ?? null,
                 'scheduled_at' => $scheduledAt,
             ]);
 
@@ -676,6 +711,15 @@ class SmsNotificationService
     protected function sendSmsNotification(SmsNotification $notification): array
     {
         try {
+            $segments = max(1, (int) ($notification->segments ?: NotifyLkSmsService::segmentCount((string) $notification->message)));
+            if (! $this->wallet->canAfford($segments)) {
+                $message = 'Insufficient SMS wallet balance (Rs. '.number_format($this->wallet->balance(), 2).'). Top up SMS credit to send.';
+                $notification->markAsFailed($message);
+                Log::warning("SMS not sent — wallet empty/low (Notification ID: {$notification->id})");
+
+                return ['success' => false, 'no_credit' => true, 'message' => $message];
+            }
+
             $result = $this->smsService->sendSms(
                 $notification->phone_number,
                 $notification->message,
@@ -692,7 +736,8 @@ class SmsNotificationService
                     $result['response'] ?? [],
                     $result['response']['http_status'] ?? 200
                 );
-                
+                $this->wallet->chargeForSent($notification->fresh());
+
                 Log::info("SMS sent successfully to {$notification->phone_number} (Notification ID: {$notification->id})");
             } else {
                 $notification->markAsFailed(

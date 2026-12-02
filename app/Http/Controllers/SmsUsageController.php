@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SmsNotification;
+use App\Services\SmsWalletService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class SmsUsageController extends Controller
         'reconnection' => 'Reconnection Notice',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request, SmsWalletService $wallet): View
     {
         $filters = $this->filters($request);
         $rate = $this->currentRate();
@@ -68,6 +69,8 @@ class SmsUsageController extends Controller
             'byStatus' => $byStatus,
             'types' => self::TYPES,
             'sources' => SmsNotification::query()->distinct()->orderBy('source')->pluck('source')->filter()->values(),
+            'walletBalance' => $wallet->balance(),
+            'walletLow' => $wallet->isLow() || $wallet->isEmpty(),
         ]);
     }
 

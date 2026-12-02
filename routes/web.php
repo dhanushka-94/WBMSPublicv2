@@ -26,6 +26,7 @@ use App\Http\Controllers\BulkSmsController;
 use App\Http\Controllers\SmsLinkController;
 use App\Http\Controllers\SmsSettingsController;
 use App\Http\Controllers\SmsUsageController;
+use App\Http\Controllers\SmsTopUpController;
 use App\Http\Controllers\SmsTemplateController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentCollectionController;
@@ -224,6 +225,7 @@ Route::middleware(['auth', 'verified', 'system.check'])->group(function () {
     Route::get('sms/statistics', [SmsNotificationController::class, 'statistics'])->name('sms.statistics');
     Route::get('sms/usage', [SmsUsageController::class, 'index'])->name('sms.usage');
     Route::get('sms/usage/export', [SmsUsageController::class, 'export'])->name('sms.usage.export');
+    Route::get('sms/top-ups', [SmsTopUpController::class, 'index'])->name('sms.topups');
     Route::post('sms/export', [SmsNotificationController::class, 'export']);
     Route::get('sms/failed', [SmsNotificationController::class, 'failed'])->name('sms.failed');
     Route::get('sms/archive/{month}', [SmsNotificationController::class, 'downloadMonth'])->where('month', '\d{4}-\d{2}')->name('sms.archive');
@@ -235,9 +237,12 @@ Route::middleware(['auth', 'verified', 'system.check'])->group(function () {
     Route::put('sms/templates/{template}', [SmsTemplateController::class, 'update'])->name('sms.templates.update');
     Route::get('sms/settings', [SmsSettingsController::class, 'edit'])->name('sms.settings');
     Route::put('sms/settings', [SmsSettingsController::class, 'update'])->name('sms.settings.update');
+    Route::post('sms/settings/top-up', [SmsSettingsController::class, 'topUp'])->name('sms.settings.top-up');
     Route::get('sms/export', [SmsNotificationController::class, 'export'])->name('sms.export');
     Route::get('sms/bulk', [BulkSmsController::class, 'create'])->name('sms.bulk');
     Route::post('sms/bulk', [BulkSmsController::class, 'store'])->name('sms.bulk.send');
+    Route::get('sms/bulk/progress/{batchId}', [BulkSmsController::class, 'progress'])->name('sms.bulk.progress');
+    Route::get('sms/bulk/progress/{batchId}/status', [BulkSmsController::class, 'progressStatus'])->name('sms.bulk.progress.status');
     Route::post('sms/due-reminders', [SmsNotificationController::class, 'sendDueReminders'])->name('sms.due-reminders');
     Route::post('sms/overdue-alerts', [SmsNotificationController::class, 'sendOverdueAlerts'])->name('sms.overdue-alerts');
     

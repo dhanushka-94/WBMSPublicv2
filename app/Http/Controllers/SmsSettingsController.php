@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\SmsRateChange;
+use App\Models\SmsWalletEntry;
 use App\Models\SystemConfiguration;
 use App\Services\NotifyLkSmsService;
+use App\Services\SmsWalletService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SmsSettingsController extends Controller
 {
-    public function edit(): View
+    public function edit(SmsWalletService $wallet): View
     {
         $this->adminOnly();
 
@@ -24,6 +26,11 @@ class SmsSettingsController extends Controller
             'cost' => SmsRateChange::currentRate(),
             'rateHistory' => SmsRateChange::query()->orderByDesc('id')->limit(50)->get(),
             'rateHistoryCount' => SmsRateChange::query()->count(),
+            'walletBalance' => $wallet->balance(),
+            'walletThreshold' => $wallet->lowThreshold(),
+            'walletLow' => $wallet->isLow() || $wallet->isEmpty(),
+            'walletEntries' => SmsWalletEntry::query()->orderByDesc('id')->limit(50)->get(),
+            'walletEntryCount' => SmsWalletEntry::query()->count(),
         ]);
     }
 
@@ -37,12 +44,18 @@ class SmsSettingsController extends Controller
             'sender_id' => 'nullable|string|max:20',
             'cost_per_segment' => 'required|numeric|min:0|max:1000',
             'rate_note' => 'nullable|string|max:255',
-        ], [], ['cost_per_segment' => 'cost per SMS segment']);
+            'wallet_low_threshold' => 'required|numeric|min:0|max:1000000',
+        ], [], [
+            'cost_per_segment' => 'cost per SMS segment',
+            'wallet_low_threshold' => 'low balance warning',
+        ]);
 
         $rateChange = SmsRateChange::change((float) $validated['cost_per_segment'], $request->user(), $validated['rate_note'] ?? null);
         if ($rateChange) {
             $this->auditRateChange($rateChange);
         }
+
+        app(SmsWalletService::class)->setLowThreshold((float) $validated['wallet_low_threshold']);
 
         SystemConfiguration::set('sms_user_id', $validated['user_id'] ?? '', 'string', 'Notify.lk user id');
         SystemConfiguration::set('sms_sender_id', $validated['sender_id'] ?? '', 'string', 'Notify.lk sender id');
@@ -61,6 +74,42 @@ class SmsSettingsController extends Controller
         return redirect()->route('sms.settings')->with(
             'success',
             $errors === [] ? $message : $message.' '.implode(' ', $errors)
+        );
+    }
+
+    public function topUp(Request $request, SmsWalletService $wallet): RedirectResponse
+    {
+        $this->adminOnly();
+
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01|max:10000000',
+            'note' => 'nullable|string|max:255',
+        ], [], ['amount' => 'top-up amount']);
+
+        $entry = $wallet->topUp((float) $validated['amount'], $request->user(), $validated['note'] ?? null);
+
+        try {
+            ActivityLog::logActivity([
+                'action' => 'sms_wallet_topup',
+                'module' => 'sms',
+                'description' => ($request->user()->name ?? 'Super Admin').' topped up SMS credit by Rs. '
+                    .number_format((float) $entry->amount, 2).'. Balance is now Rs. '
+                    .number_format((float) $entry->balance_after, 2).'.',
+                'properties' => [
+                    'amount' => $entry->amount,
+                    'balance_after' => $entry->balance_after,
+                    'note' => $entry->note,
+                ],
+                'status' => 'success',
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return redirect()->route('sms.topups')->with(
+            'success',
+            'SMS wallet topped up by Rs. '.number_format((float) $entry->amount, 2)
+                .'. New balance: Rs. '.number_format((float) $entry->balance_after, 2).'.'
         );
     }
 

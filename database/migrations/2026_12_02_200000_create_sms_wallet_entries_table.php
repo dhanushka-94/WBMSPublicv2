@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (Schema::hasTable('sms_wallet_entries')) {
+            return;
+        }
+
+        Schema::create('sms_wallet_entries', function (Blueprint $table) {
+            $table->id();
+            $table->string('type', 20); // topup | charge | adjustment
+            $table->decimal('amount', 12, 2); // + top-up, - charge
+            $table->decimal('balance_after', 12, 2);
+            $table->unsignedBigInteger('sms_notification_id')->nullable()->index();
+            $table->unsignedBigInteger('user_id')->nullable()->index();
+            $table->string('user_name')->nullable();
+            $table->string('note', 255)->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('sms_wallet_entries');
+    }
+};

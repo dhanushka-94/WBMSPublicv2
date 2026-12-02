@@ -2,6 +2,54 @@
 
 return [
     [
+        'version' => '2.6.41',
+        'date' => '2 December 2026',
+        'title' => 'Meter map icons, disconnected filters, clearer meters pagination',
+        'changes' => [
+            'Water Meters Map View: custom pin icons by status (paid / low / medium / high / no owner / disconnected), clickable legend filters, brighter disconnected markers, richer popup and list badges, and a bounce highlight when a meter is selected.',
+            'Water Meters Management: Connection filter and Disconnected card (customer connection, not meter hardware status), connection column with red badge, clearer table pagination with visible page numbers and per-page size.',
+        ],
+    ],
+    [
+        'version' => '2.6.40',
+        'date' => '2 December 2026',
+        'title' => 'Live progress when sending Custom SMS',
+        'changes' => [
+            'After Send Custom SMS queues messages, the office is taken to a live progress page: pending / sent / failed counts, a progress bar, and the latest deliveries, refreshing every 2 seconds until the batch finishes.',
+            'Each custom send batch gets an ID so progress and SMS Logs stay tied to that send.',
+        ],
+    ],
+    [
+        'version' => '2.6.39',
+        'date' => '2 December 2026',
+        'title' => 'SMS Top Up History page',
+        'changes' => [
+            'New SMS menu page: Top Up History — lists every SMS wallet top-up with amount, balance after, who added it, note, and date filters. Shows current wallet balance and total topped up.',
+            'After a Super Admin tops up credit in SMS Settings, they are taken to Top Up History. Usage & Cost and SMS Settings link to the same page.',
+        ],
+    ],
+    [
+        'version' => '2.6.38',
+        'date' => '2 December 2026',
+        'title' => 'SMS credit wallet: top up, low-balance notice, block when empty',
+        'changes' => [
+            'SMS Settings (Super Admin only): top up an SMS credit wallet in LKR, set the low-balance warning amount, and see wallet history (top-ups and charges).',
+            'Each successfully delivered SMS deducts segments × cost per segment from the wallet. When the balance is Rs. 0.00 (or too low for the next message), SMS cannot be sent — bill, receipt, custom, resend and send-again are all blocked.',
+            'Office users see an on-screen notice when the wallet is low or empty. Super Admin gets a Top up link to SMS Settings. Usage & Cost also shows the current wallet balance.',
+        ],
+    ],
+    [
+        'version' => '2.6.37',
+        'date' => '2 December 2026',
+        'title' => 'Send Custom SMS rebuilt so Preview and Send keep working',
+        'changes' => [
+            'Send Custom SMS: after Preview, selected customers stay on the form (they used to disappear, so Send looked broken). Posts now redirect to a fresh page with a new CSRF token, which avoids Page Expired on the next click.',
+            'Send Custom SMS UI: clearer audience picker with per-division counts, a selected-customer basket, search “add all”, placeholder chips, live segment/cost hints, confirm + browser confirm on Send, and links into the Custom SMS log.',
+            'Send Custom SMS: stronger empty-audience and disabled-SMS checks, richer preview (recipient, segments, estimate), and a success path that points you to pending messages in SMS Logs.',
+            'Send Custom SMS: removed the extra browser OK/Cancel popup that blocked Send. Tick the confirm box and press Send SMS once. Inline errors replace silent alerts, and the button shows Sending… only after the request has started.',
+        ],
+    ],
+    [
         'version' => '2.6.36',
         'date' => '1 December 2026',
         'title' => 'Missed readings by month, and no skipped months',

@@ -46,6 +46,7 @@ class SmsNotification extends Model
         'type',
         'status',
         'source',
+        'batch_id',
         'response_data',
         'http_status',
         'retry_count',

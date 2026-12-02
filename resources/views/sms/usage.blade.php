@@ -78,7 +78,17 @@
             </form>
         </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-white rounded-lg border {{ ($walletBalance ?? 0) <= 0 ? 'border-red-300' : (($walletLow ?? false) ? 'border-amber-300' : 'border-gray-200') }} p-4">
+                <div class="text-xs uppercase text-gray-500">SMS wallet balance</div>
+                <div class="text-2xl font-bold {{ ($walletBalance ?? 0) <= 0 ? 'text-red-700' : (($walletLow ?? false) ? 'text-amber-700' : 'text-emerald-700') }}">{{ $money($walletBalance ?? 0) }}</div>
+                <div class="text-xs text-gray-500">
+                    <a href="{{ route('sms.topups') }}" class="text-blue-600 hover:text-blue-800">Top-up history</a>
+                    @if(auth()->user()?->role === 'super_admin')
+                        · <a href="{{ route('sms.settings') }}" class="text-blue-600 hover:text-blue-800">Top up</a>
+                    @endif
+                </div>
+            </div>
             <div class="bg-white rounded-lg border border-gray-200 p-4">
                 <div class="text-xs uppercase text-gray-500">Messages</div>
                 <div class="text-2xl font-bold text-gray-900">{{ number_format($totals->messages) }}</div>
