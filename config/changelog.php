@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.6.42',
+        'date' => '2 December 2026',
+        'title' => 'Mobile API sends customer disconnected connection status',
+        'changes' => [
+            'Mobile API: customer payloads now include connection_status and is_disconnected (plus status). Today\'s route, customer search, customer details, QR scan, and payment customer search no longer hide disconnected accounts or leave billing_status stuck on active.',
+            'Mobile API documentation updated for the same connection fields on route, search, customer details, QR scan, meter location, and payment search.',
+        ],
+    ],
+    [
         'version' => '2.6.41',
         'date' => '2 December 2026',
         'title' => 'Meter map icons, disconnected filters, clearer meters pagination',

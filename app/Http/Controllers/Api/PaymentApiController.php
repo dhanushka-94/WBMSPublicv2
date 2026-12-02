@@ -443,7 +443,6 @@ class PaymentApiController extends Controller
                     ->orWhere('phone', 'LIKE', "%{$search}%")
                     ->orWhere('nic', 'LIKE', "%{$search}%");
             })
-            ->where('status', 'active')
             ->with(['division', 'bills' => function ($query) {
                 $query->whereIn('status', ['generated', 'sent', 'overdue'])
                     ->where('balance_amount', '>', 0);
@@ -456,10 +455,11 @@ class PaymentApiController extends Controller
                 $overdueAmount = round((float) $outstandingBills->where('status', 'overdue')->sum('balance_amount'), 2);
                 $share = $customer->payableAfterWallet($totalOutstanding);
 
-                return [
+                return array_merge([
                     'id' => $customer->id,
                     'name' => $customer->full_name,
                     'account_number' => $customer->account_number,
+                    'connection_number' => $customer->account_number,
                     'division_id' => $customer->division_id,
                     'division' => $customer->apiDivision(),
                     'phone' => $customer->phone,
@@ -471,7 +471,7 @@ class PaymentApiController extends Controller
                     'amount_due' => $share['amount_due'],
                     'overdue_amount' => $overdueAmount,
                     'has_overdue' => $overdueAmount > 0,
-                ];
+                ], $customer->apiConnectionFields());
             });
 
             return response()->json([

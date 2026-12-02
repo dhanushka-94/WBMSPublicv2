@@ -72,6 +72,20 @@ class Customer extends Model
             : null;
     }
 
+    /**
+     * Connection state for mobile APIs (active / disconnected / suspended / inactive).
+     */
+    public function apiConnectionFields(): array
+    {
+        $status = (string) ($this->status ?: 'active');
+
+        return [
+            'status' => $status,
+            'connection_status' => $status,
+            'is_disconnected' => $status === 'disconnected',
+        ];
+    }
+
     public function customerType(): BelongsTo
     {
         return $this->belongsTo(CustomerType::class);

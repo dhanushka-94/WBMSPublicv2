@@ -76,8 +76,8 @@ class MeterReadingApiController extends Controller
                             'reader' => $latestReading->reader_name,
                         ] : null,
                         'reading_status' => $this->readingStatus($waterMeter ? ($missedByMeter[$waterMeter->id] ?? []) : []),
-                        'status' => $customer->status,
-                        'billing_status' => 'active', // Default status since column doesn't exist
+                        ...$customer->apiConnectionFields(),
+                        'billing_status' => $customer->status,
                         'last_sync' => now()->toISOString(),
                     ];
                 });
@@ -289,14 +289,14 @@ class MeterReadingApiController extends Controller
             // Prepare response data for mobile app
             $responseData = [
                 'reading_id' => $meterReading->id,
-                'customer' => [
+                'customer' => array_merge([
                     'division_id' => $customer->division_id,
                     'division' => $customer->apiDivision(),
                     'name' => $customer->full_name,
                     'connection_number' => $customer->account_number,
                     'address' => $customer->full_address,
                     'wallet_balance' => round((float) $customer->wallet_balance, 2),
-                ],
+                ], $customer->apiConnectionFields()),
                 'meter' => [
                     'meter_number' => $meter->meter_number,
                     'previous_reading' => $previousReading,
@@ -482,8 +482,8 @@ class MeterReadingApiController extends Controller
                     'division' => $customer->apiDivision(),
                     'area' => null, // Area not implemented yet
                     'route' => null, // Route not implemented yet
-                    'status' => $customer->status,
-                    'billing_status' => 'active', // Default status since column doesn't exist
+                    ...$customer->apiConnectionFields(),
+                    'billing_status' => $customer->status,
                 ],
                 'meter' => $waterMeter ? [
                     'id' => $waterMeter->id,
@@ -551,7 +551,6 @@ class MeterReadingApiController extends Controller
                       ->orWhere('phone', 'LIKE', "%{$query}%")
                       ->orWhere('address', 'LIKE', "%{$query}%");
                 })
-                ->where('status', 'active')
                 ->limit($limit)
                 ->get()
                 ->map(function($customer) {
@@ -570,6 +569,7 @@ class MeterReadingApiController extends Controller
                         'area' => null, // Area not implemented yet
                         'meter_number' => $waterMeter?->meter_number,
                         'current_reading' => $waterMeter?->current_reading,
+                        ...$customer->apiConnectionFields(),
                     ];
                 });
 
@@ -1067,14 +1067,15 @@ class MeterReadingApiController extends Controller
             'location_notes' => $meter->location_notes,
             'has_location' => $hasLocation,
             'maps_url' => $hasLocation ? $meter->getGoogleMapsUrl() : null,
-            'customer' => $meter->customer ? [
+            'customer' => $meter->customer ? array_merge([
                 'id' => $meter->customer->id,
                 'division_id' => $meter->customer->division_id,
                 'division' => $meter->customer->apiDivision(),
                 'name' => $meter->customer->full_name,
                 'account_number' => $meter->customer->account_number,
+                'connection_number' => $meter->customer->account_number,
                 'profile_photo_url' => $meter->customer->profile_photo ? $meter->customer->profile_photo_url : null,
-            ] : null,
+            ], $meter->customer->apiConnectionFields()) : null,
         ];
     }
 
@@ -1302,18 +1303,18 @@ class MeterReadingApiController extends Controller
                         'last_maintenance_date' => $meter->last_maintenance_date,
                         'next_maintenance_date' => $meter->next_maintenance_date,
                     ],
-                    'customer' => $meter->customer ? [
+                    'customer' => $meter->customer ? array_merge([
                         'id' => $meter->customer->id,
                         'division_id' => $meter->customer->division_id,
                         'division' => $meter->customer->apiDivision(),
                         'account_number' => $meter->customer->account_number,
+                        'connection_number' => $meter->customer->account_number,
                         'name' => $meter->customer->full_name,
                         'address' => $meter->customer->full_address,
                         'phone' => $meter->customer->phone,
                         'email' => $meter->customer->email,
                         'profile_photo_url' => $meter->customer->profile_photo ? $meter->customer->profile_photo_url : null,
-                        'status' => $meter->customer->status,
-                    ] : null,
+                    ], $meter->customer->apiConnectionFields()) : null,
                     'last_reading' => $latestReading ? [
                         'id' => $latestReading->id,
                         'reading' => $latestReading->current_reading,

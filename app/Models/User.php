@@ -198,15 +198,16 @@ class User extends Authenticatable
     }
 
     /**
-     * Active customers on this reader's daily route.
-     * An empty assignment means the reader receives nobody.
+     * Customers on this reader's daily route (all connection statuses).
+     * Disconnected / suspended / inactive are included so the mobile API can
+     * send connection_status / is_disconnected. An empty assignment means nobody.
      */
     public function assignedRouteCustomers()
     {
         $divisionIds = $this->routeDivisions()->pluck('divisions.id');
         $customerIds = $this->routeCustomers()->pluck('customers.id');
 
-        $query = Customer::query()->where('status', 'active');
+        $query = Customer::query();
 
         if ($divisionIds->isEmpty() && $customerIds->isEmpty()) {
             return $query->whereRaw('0 = 1');
