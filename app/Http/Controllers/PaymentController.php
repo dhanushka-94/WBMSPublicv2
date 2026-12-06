@@ -7,9 +7,11 @@ use App\Models\Payment;
 use App\Services\BillPaymentService;
 use App\Services\SmsNotificationService;
 use App\Traits\LogsActivity;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -111,11 +113,9 @@ class PaymentController extends Controller
 
     public function print(Request $request, Payment $payment): View
     {
-        $payment->load(['bill.payments', 'bill.customer', 'customer', 'receiver', 'overpaymentEntries']);
-        $language = in_array($request->input('lang'), ['en', 'si', 'ta', 'all'], true)
-            ? $request->input('lang')
-            : 'all';
-        $format = $request->input('format') === 'thermal' ? 'thermal' : 'a4';
+        $payment->load(['bill.payments', 'bill.customer', 'customer.division', 'receiver', 'overpaymentEntries', 'receiptSms']);
+        $language = 'both';
+        $format = $request->input('format') === 'thermal' ? 'thermal' : 'a5';
 
         try {
             ActivityLog::logPaymentReceiptViewed($payment);
@@ -124,6 +124,31 @@ class PaymentController extends Controller
         }
 
         return view('payments.receipt', compact('payment', 'language', 'format'));
+    }
+
+    /**
+     * Download the bilingual payment receipt as a PDF (A4): English with Tamil on the same page.
+     */
+    public function pdf(Request $request, Payment $payment): Response
+    {
+        $payment->load(['bill.payments', 'bill.customer', 'customer.division', 'receiver', 'overpaymentEntries']);
+
+        $fontDir = str_replace('\\', '/', storage_path('fonts'));
+
+        $pdf = Pdf::loadView('payments.receipt', [
+            'payment' => $payment,
+            'language' => 'both',
+            'format' => 'a5',
+            'forPdf' => true,
+            'public' => true,
+            'fontDir' => $fontDir,
+        ])->setPaper('a5', 'portrait');
+
+        $pdf->getDomPDF()->getOptions()->setChroot([base_path(), storage_path(), $fontDir]);
+
+        $filename = 'receipt_'.$payment->receipt_number.'_en_ta_'.now()->format('Ymd_His').'.pdf';
+
+        return $pdf->download($filename);
     }
 
     /**
@@ -168,4 +193,5 @@ class PaymentController extends Controller
     {
         return (bool) auth()->user()?->isSuperAdmin();
     }
+
 }

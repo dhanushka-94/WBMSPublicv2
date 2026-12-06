@@ -5,10 +5,54 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title>Receipt {{ $payment->receipt_number }}</title>
+    @php
+        $forPdf = $forPdf ?? false;
+        $fontDir = isset($fontDir) ? rtrim(str_replace('\\', '/', $fontDir), '/') : str_replace('\\', '/', storage_path('fonts'));
+    @endphp
+    @unless($forPdf)
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+    @endunless
     <style>
+        @if($forPdf)
+        @font-face {
+            font-family: 'Noto Sans';
+            font-style: normal;
+            font-weight: 400;
+            src: url('{{ $fontDir }}/NotoSans-Regular.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Noto Sans';
+            font-style: normal;
+            font-weight: 700;
+            src: url('{{ $fontDir }}/NotoSans-Bold.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Noto Sans Sinhala';
+            font-style: normal;
+            font-weight: 400;
+            src: url('{{ $fontDir }}/NotoSansSinhala-Regular.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Noto Sans Sinhala';
+            font-style: normal;
+            font-weight: 700;
+            src: url('{{ $fontDir }}/NotoSansSinhala-Bold.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Noto Sans Tamil';
+            font-style: normal;
+            font-weight: 400;
+            src: url('{{ $fontDir }}/NotoSansTamil-Regular.ttf') format('truetype');
+        }
+        @font-face {
+            font-family: 'Noto Sans Tamil';
+            font-style: normal;
+            font-weight: 700;
+            src: url('{{ $fontDir }}/NotoSansTamil-Bold.ttf') format('truetype');
+        }
+        @endif
         :root {
             --ink: #0f2a33;
             --muted: #5a7179;
@@ -25,22 +69,90 @@
             background:
                 radial-gradient(circle at top left, #dff7fb 0, transparent 42%),
                 linear-gradient(180deg, #eef6f8 0%, #f7fbfc 45%, #eef4f6 100%);
-            font-family: "Noto Sans", "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif;
+            font-family: "Noto Sans", "Noto Sans Sinhala", "Noto Sans Tamil", DejaVu Sans, sans-serif;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
         body.thermal {
             background: #fff;
         }
-        .tools {
-            max-width: 720px;
+        .toolbar {
+            max-width: 148mm;
             margin: 16px auto 0;
-            padding: 0 16px;
+            padding: 0 12px;
+        }
+        .toolbar-panel {
+            background: rgba(255,255,255,0.92);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            box-shadow: 0 12px 28px rgba(15, 42, 51, 0.06);
+            overflow: hidden;
+        }
+        .toolbar-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px 20px;
+            padding: 16px 18px;
+            border-bottom: 1px solid var(--line);
+            background: linear-gradient(180deg, #fff, var(--wash));
+        }
+        .toolbar-meta { min-width: 0; }
+        .toolbar-kicker {
+            margin: 0 0 4px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent);
+        }
+        .toolbar-title {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+        .toolbar-sub {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+        .toolbar-nav {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .toolbar-section {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--line);
+        }
+        .toolbar-section:last-child { border-bottom: 0; }
+        .toolbar-section-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px 16px;
+            margin-bottom: 10px;
+        }
+        .toolbar-section-title {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .toolbar-section-help {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.4;
+            max-width: 420px;
+        }
+        .chip-row {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
         }
-        .tools a, .tools button {
+        .chip, .toolbar a.chip, .toolbar button.chip {
             appearance: none;
             border: 1px solid var(--line);
             background: #fff;
@@ -51,20 +163,109 @@
             font-size: 13px;
             text-decoration: none;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
-        .tools a.active, .tools button.primary {
+        .chip:hover { border-color: #9ec4ce; background: var(--accent-soft); }
+        .chip.active, .chip.primary, button.chip.primary {
             background: var(--accent);
             border-color: var(--accent);
             color: #fff;
         }
-        .tools button:disabled { opacity: .6; cursor: wait; }
-        .tools .sms-note { flex-basis: 100%; font-size: 13px; }
-        .tools .sms-note.ok { color: #15803d; }
-        .tools .sms-note.bad { color: #b91c1c; }
+        .chip:disabled { opacity: .6; cursor: wait; }
+        .pdf-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        a.pdf-card {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 12px 14px;
+            background: #fff;
+            transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+        }
+        a.pdf-card:hover {
+            border-color: #7eb8c5;
+            background: var(--accent-soft);
+            box-shadow: 0 8px 18px rgba(14, 116, 144, 0.08);
+        }
+        a.pdf-card.recommended {
+            border-color: #9ec4ce;
+            background: linear-gradient(180deg, #f0fbfd, #fff);
+        }
+        .pdf-card-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .pdf-card-lang {
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .pdf-card-tag {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            border-radius: 999px;
+            padding: 3px 8px;
+        }
+        .pdf-card-desc {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .pdf-card-file {
+            margin: 8px 0 0;
+            font-size: 11px;
+            color: #3f6670;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        .sms-note { display: block; margin-top: 10px; font-size: 13px; }
+        .sms-note.ok { color: #15803d; }
+        .sms-note.bad { color: #b91c1c; }
+        .sms-status {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #fff;
+        }
+        .sms-status.sent { border-color: #86efac; background: #f0fdf4; }
+        .sms-status.failed { border-color: #fca5a5; background: #fef2f2; }
+        .sms-status.pending { border-color: #fcd34d; background: #fffbeb; }
+        .sms-status-title {
+            margin: 0 0 4px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .sms-status.sent .sms-status-title { color: #15803d; }
+        .sms-status.failed .sms-status-title { color: #b91c1c; }
+        .sms-status.pending .sms-status-title { color: #a16207; }
+        .sms-status-detail {
+            margin: 0;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .sms-status-actions { margin-top: 10px; }
+        @media (max-width: 640px) {
+            .pdf-grid { grid-template-columns: 1fr; }
+        }
         .sheet {
-            max-width: 720px;
+            max-width: 148mm; /* A5 width */
             margin: 16px auto 40px;
-            padding: 0 16px;
+            padding: 0 12px;
         }
         .receipt {
             background: var(--paper);
@@ -80,7 +281,7 @@
                 linear-gradient(135deg, rgba(14, 116, 144, 0.12), rgba(14, 116, 144, 0.02)),
                 linear-gradient(180deg, #fff, var(--wash));
             border-bottom: 1px solid var(--line);
-            padding: 28px 28px 22px;
+            padding: 18px 18px 14px;
             position: relative;
         }
         .receipt-head::after {
@@ -102,7 +303,7 @@
         }
         .title {
             margin: 0;
-            font-size: 28px;
+            font-size: 22px;
             line-height: 1.2;
             font-weight: 700;
         }
@@ -128,7 +329,7 @@
         }
         .amount-value {
             margin: 0;
-            font-size: 34px;
+            font-size: 26px;
             font-weight: 700;
             color: var(--accent);
             letter-spacing: -0.02em;
@@ -146,17 +347,64 @@
             font-weight: 600;
         }
         .body {
-            padding: 22px 28px 28px;
+            padding: 14px 16px 16px;
+        }
+        .lang-pill {
+            display: inline-block;
+            margin: 0 0 10px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            border: 1px solid #a5f3fc;
+            color: #155e75;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .summary-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin: 16px 0 4px;
+        }
+        .summary-box {
+            background: #fff;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .summary-box .label { margin-bottom: 2px; }
+        .summary-box .value { font-size: 14px; color: var(--accent); }
+        .section {
+            margin-top: 18px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            overflow: hidden;
+            background: #fff;
+        }
+        .section-title {
+            margin: 0;
+            padding: 10px 14px;
+            background: var(--wash);
+            border-bottom: 1px solid var(--line);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #3f6670;
         }
         .grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 14px 24px;
+            padding: 14px;
         }
         .field {
             border-top: 1px dashed var(--line);
             padding-top: 10px;
         }
+        .field:nth-child(-n+2) { border-top: 0; padding-top: 0; }
         .field.full { grid-column: 1 / -1; }
         .label {
             display: block;
@@ -186,8 +434,47 @@
             color: var(--ink);
             font-weight: 600;
         }
+        .footer-meta {
+            font-size: 11px;
+            color: #6b828a;
+        }
         .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", sans-serif; }
         .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", sans-serif; }
+        .bi-line {
+            display: block;
+        }
+        .bi-en {
+            display: block;
+            font-family: "Noto Sans", DejaVu Sans, sans-serif;
+        }
+        .bi-ta {
+            display: block;
+            margin-top: 2px;
+            font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif;
+            font-weight: 600;
+            color: #3f6670;
+        }
+        .label .bi-ta,
+        .amount-label .bi-ta,
+        .section-title .bi-ta,
+        .brand .bi-ta {
+            font-size: 0.92em;
+            font-weight: 600;
+            color: #5a7179;
+        }
+        .title .bi-ta {
+            margin-top: 4px;
+            font-size: 0.72em;
+            font-weight: 700;
+            color: #155e75;
+        }
+        .badge .bi-ta {
+            display: inline;
+            margin-left: 4px;
+            color: inherit;
+            font-size: 0.92em;
+        }
+        .thanks .bi-ta { color: #3f6670; }
 
         body.thermal .sheet { max-width: 320px; padding: 0 8px; }
         body.thermal .receipt { border-radius: 0; box-shadow: none; }
@@ -195,21 +482,33 @@
         body.thermal .body { padding: 16px; }
         body.thermal .title { font-size: 20px; }
         body.thermal .amount-value { font-size: 24px; }
+        body.thermal .summary-row,
         body.thermal .grid { grid-template-columns: 1fr; gap: 10px; }
-        body.thermal .tools { max-width: 320px; }
+        body.thermal .section { border-radius: 8px; }
+        body.thermal .toolbar { max-width: 320px; }
+        body.thermal .toolbar-panel { border-radius: 0; box-shadow: none; }
+        body.thermal .pdf-grid { grid-template-columns: 1fr; }
 
+        @page {
+            size: A5 portrait;
+            margin: 6mm;
+        }
         @media print {
             body { background: #fff; }
-            .tools { display: none !important; }
-            .sheet { max-width: none; margin: 0; padding: 0; }
+            .toolbar { display: none !important; }
+            .sheet {
+                max-width: none;
+                width: 100%;
+                margin: 0;
+                padding: 0;
+            }
             .receipt {
                 box-shadow: none;
                 border: 0;
                 border-radius: 0;
-                margin: 0 0 24px;
-                page-break-after: always;
+                margin: 0;
+                page-break-after: avoid;
             }
-            .receipt:last-child { page-break-after: auto; }
         }
 
         @media (max-width: 640px) {
@@ -217,16 +516,92 @@
             .title { font-size: 24px; }
             .amount-value { font-size: 28px; }
         }
+
+        @if($forPdf)
+        body {
+            background: #fff;
+        }
+        .toolbar { display: none !important; }
+        .sheet {
+            max-width: none;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        .receipt {
+            box-shadow: none;
+            border: 1px solid #d7e4e8;
+            border-radius: 0;
+            margin: 0;
+            page-break-inside: avoid;
+        }
+        .receipt-head {
+            background: #f3f8f9;
+            padding: 12px 14px 10px;
+        }
+        .receipt-head::after { height: 3px; }
+        .body { padding: 10px 12px 12px; }
+        .title { font-size: 18px; }
+        .amount-value { font-size: 22px; }
+        .section { margin-top: 10px; }
+        .section-title { padding: 7px 10px; }
+        .grid { padding: 10px; gap: 8px 12px; }
+        .field { margin-bottom: 8px; }
+        .amount-block {
+            display: block;
+            margin-top: 14px;
+        }
+        .amount-block > div { display: inline-block; width: 62%; vertical-align: bottom; }
+        .badge {
+            display: inline-block;
+            float: right;
+            margin-top: 8px;
+        }
+        .summary-row { display: block; }
+        .summary-box {
+            display: inline-block;
+            width: 31%;
+            vertical-align: top;
+            margin: 0 1% 8px 0;
+            border-radius: 8px;
+        }
+        .section { border-radius: 8px; }
+        .grid {
+            display: block;
+            width: 100%;
+            padding: 12px;
+        }
+        .field {
+            display: inline-block;
+            width: 48%;
+            vertical-align: top;
+            margin: 0 1% 12px 0;
+            border-top: 0;
+            padding-top: 0;
+        }
+        .field.full {
+            display: block;
+            width: 100%;
+        }
+        .footer {
+            display: block;
+            clear: both;
+        }
+        .footer > div { margin-top: 4px; }
+        .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", DejaVu Sans, sans-serif; }
+        .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif; }
+        @endif
     </style>
 </head>
 @php
     $public = $public ?? false;
-    $format = $format ?? 'a4';
-    $language = $language ?? 'all';
+    $format = $format ?? 'a5';
+    $language = $language ?? 'both';
     $labels = [
         'en' => [
             'scheme' => 'Dunsinane Water Supply Scheme',
             'title' => 'Payment Receipt',
+            'lang_name' => 'English',
             'paid' => 'Applied to this bill',
             'cash_received' => 'Cash / payment received',
             'wallet_used' => 'Taken from wallet',
@@ -237,13 +612,24 @@
             'date' => 'Payment date & time',
             'customer' => 'Customer',
             'account' => 'Account number',
+            'phone' => 'Mobile number',
+            'division' => 'Division',
+            'address' => 'Address',
             'bill' => 'Bill number',
+            'bill_period' => 'Billing period',
+            'bill_due' => 'Bill due date',
+            'bill_total' => 'Bill total',
             'method' => 'Payment method',
             'received' => 'Received by',
             'reference' => 'Reference',
+            'notes' => 'Notes',
             'balance' => 'Bill balance after payment',
+            'section_customer' => 'Customer details',
+            'section_payment' => 'Payment details',
+            'section_settlement' => 'Settlement summary',
             'thanks' => 'Thank you for your payment.',
             'contact' => 'Keep this receipt for your records.',
+            'generated' => 'Generated',
             'methods' => [
                 'cash' => 'Cash',
                 'bank_transfer' => 'Bank transfer',
@@ -256,6 +642,7 @@
         'si' => [
             'scheme' => 'ඩන්සිනේන් ජල සැපයුම් ව්‍යාපෘතිය',
             'title' => 'ගෙවීම් රිසිට්පත',
+            'lang_name' => 'සිංහල',
             'paid' => 'මෙම බිලට යොදන ලද්දේ',
             'cash_received' => 'ලැබුණු මුදල් / ගෙවීම',
             'wallet_used' => 'පසුම්බියෙන් ගත්තේ',
@@ -266,13 +653,24 @@
             'date' => 'ගෙවූ දිනය සහ වේලාව',
             'customer' => 'පාරිභෝගිකයා',
             'account' => 'ගිණුම් අංකය',
+            'phone' => 'ජංගම අංකය',
+            'division' => 'කොට්ඨාසය',
+            'address' => 'ලිපිනය',
             'bill' => 'බිල් අංකය',
+            'bill_period' => 'බිල් කාලය',
+            'bill_due' => 'ගෙවිය යුතු දිනය',
+            'bill_total' => 'බිල් මුළු මුදල',
             'method' => 'ගෙවීමේ ක්‍රමය',
             'received' => 'ලබාගත්තේ',
             'reference' => 'යොමු අංකය',
+            'notes' => 'සටහන්',
             'balance' => 'ගෙවීමෙන් පසු බිල් ශේෂය',
+            'section_customer' => 'පාරිභෝගික විස්තර',
+            'section_payment' => 'ගෙවීම් විස්තර',
+            'section_settlement' => 'පියවීම් සාරාංශය',
             'thanks' => 'ඔබගේ ගෙවීමට ස්තූතියි.',
             'contact' => 'මෙම රිසිට්පත ඔබේ වාර්තා සඳහා තබාගන්න.',
+            'generated' => 'නිකුත් කළේ',
             'methods' => [
                 'cash' => 'මුදල්',
                 'bank_transfer' => 'බැංකු මාරුව',
@@ -285,6 +683,7 @@
         'ta' => [
             'scheme' => 'டன்சினேன் நீர் வழங்கல் திட்டம்',
             'title' => 'கட்டண ரசீது',
+            'lang_name' => 'தமிழ்',
             'paid' => 'இந்த பிலில் பயன்படுத்தியது',
             'cash_received' => 'பெற்ற தொகை',
             'wallet_used' => 'வாலட்டில் இருந்து',
@@ -295,13 +694,24 @@
             'date' => 'கட்டணத் தேதி & நேரம்',
             'customer' => 'வாடிக்கையாளர்',
             'account' => 'கணக்கு எண்',
+            'phone' => 'கைபேசி எண்',
+            'division' => 'பிரிவு',
+            'address' => 'முகவரி',
             'bill' => 'பில் எண்',
+            'bill_period' => 'பில் காலம்',
+            'bill_due' => 'செலுத்த வேண்டிய தேதி',
+            'bill_total' => 'பில் மொத்தம்',
             'method' => 'கட்டண முறை',
             'received' => 'பெற்றவர்',
             'reference' => 'குறிப்பு எண்',
+            'notes' => 'குறிப்புகள்',
             'balance' => 'கட்டணத்திற்குப் பின் பில் மீதி',
+            'section_customer' => 'வாடிக்கையாளர் விவரங்கள்',
+            'section_payment' => 'கட்டண விவரங்கள்',
+            'section_settlement' => 'செட்டில்மென்ட் சுருக்கம்',
             'thanks' => 'உங்கள் கட்டணத்திற்கு நன்றி.',
             'contact' => 'இந்த ரசீதை உங்கள் பதிவுகளுக்காக வைத்திருங்கள்.',
+            'generated' => 'உருவாக்கப்பட்டது',
             'methods' => [
                 'cash' => 'ரொக்கம்',
                 'bank_transfer' => 'வங்கி பரிமாற்றம்',
@@ -312,133 +722,362 @@
             ],
         ],
     ];
-    $languages = $language === 'all' ? ['en', 'si', 'ta'] : [$language];
     $methodKey = $payment->payment_method;
+    $en = $labels['en'];
+    $ta = $labels['ta'];
+    $bi = function (string $key) use ($en, $ta): array {
+        $english = $en[$key] ?? $key;
+        $tamil = $ta[$key] ?? $english;
+
+        return [$english, $tamil];
+    };
+    $methodEn = $en['methods'][$methodKey] ?? str_replace('_', ' ', (string) $methodKey);
+    $methodTa = $ta['methods'][$methodKey] ?? $methodEn;
     $settle = $payment->bill?->settlementSummary();
     $billBalance = $settle['bill_balance'] ?? $payment->bill?->balance_amount;
     $walletAdded = (float) ($payment->walletAddedAmount() ?: ($settle['wallet_added'] ?? 0));
     $cashReceived = $payment->exactPaidAmount();
     $walletUsed = (float) ($settle['wallet_used'] ?? 0);
     $walletBalance = (float) ($settle['wallet_balance'] ?? ($payment->customer?->wallet_balance ?? 0));
+    $customer = $payment->customer;
+    $bill = $payment->bill;
+    $billPeriod = ($bill?->billing_period_from && $bill?->billing_period_to)
+        ? $bill->billing_period_from->format('d M Y').' – '.$bill->billing_period_to->format('d M Y')
+        : null;
+    $customerAddress = trim((string) ($customer?->full_address ?? collect([
+        $customer?->address,
+        $customer?->city,
+    ])->filter()->implode(', ')));
+    $receiptSms = $payment->relationLoaded('receiptSms')
+        ? $payment->receiptSms->first()
+        : $payment->receiptSms()->first();
+    $receiptSmsStatus = $receiptSms?->status;
+    $canSmsPhone = $customer ? $customer->hasSmsPhone() : false;
+    $smsAlreadySent = $receiptSmsStatus === 'sent';
+    $smsButtonLabel = $smsAlreadySent ? 'Send SMS again' : ($receiptSmsStatus === 'failed' ? 'Resend SMS' : 'Send SMS to customer');
+@endphp
+@php
+    $customerName = $payment->customer?->full_name ?: 'Customer';
+    $accountNo = $payment->customer?->account_number ?: '—';
 @endphp
 <body class="{{ $format === 'thermal' ? 'thermal' : '' }}">
 @unless($public)
-<div class="tools">
-    <a href="{{ route('payments.index') }}">← Back to payments</a>
-    <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => 'all', 'format' => $format]) }}" class="{{ $language === 'all' ? 'active' : '' }}">EN + සිං + தமிழ்</a>
-    <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => 'en', 'format' => $format]) }}" class="{{ $language === 'en' ? 'active' : '' }}">English</a>
-    <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => 'si', 'format' => $format]) }}" class="{{ $language === 'si' ? 'active' : '' }}">සිංහල</a>
-    <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => 'ta', 'format' => $format]) }}" class="{{ $language === 'ta' ? 'active' : '' }}">தமிழ்</a>
-    <a href="{{ route('payments.receipt', ['payment' => $payment, 'lang' => $language, 'format' => $format === 'thermal' ? 'a4' : 'thermal']) }}">
-        {{ $format === 'thermal' ? 'A4' : 'Thermal' }}
-    </a>
-    <button type="button" id="send-sms-btn" data-url="{{ route('payments.send-sms', $payment) }}" title="Send this receipt to the customer's mobile number by SMS">Send SMS</button>
-    <button type="button" class="primary" onclick="window.print()">Print</button>
-    <span id="send-sms-note" class="sms-note" role="status"></span>
+<div class="toolbar">
+    <div class="toolbar-panel">
+        <div class="toolbar-top">
+            <div class="toolbar-meta">
+                <p class="toolbar-kicker">Payment receipt</p>
+                <h2 class="toolbar-title">{{ $payment->receipt_number }}</h2>
+                <p class="toolbar-sub">
+                    {{ $customerName }} · {{ $accountNo }} · LKR {{ number_format($cashReceived, 2) }} · {{ $payment->paidOnDisplay() }}
+                </p>
+            </div>
+            <div class="toolbar-nav">
+                <a class="chip" href="{{ route('payments.index') }}">← Payments</a>
+                @if($payment->bill)
+                    <a class="chip" href="{{ route('bills.show', $payment->bill) }}">Open bill</a>
+                @endif
+            </div>
+        </div>
+
+        <div class="toolbar-section">
+            <div class="toolbar-section-head">
+                <h3 class="toolbar-section-title">1. Print &amp; SMS</h3>
+                <p class="toolbar-section-help">One bilingual receipt on <strong>{{ strtoupper($format) }}</strong> — English with Tamil translation on the same page.</p>
+            </div>
+            <div class="chip-row">
+                <a class="chip" href="{{ route('payments.receipt', ['payment' => $payment, 'format' => $format === 'thermal' ? 'a5' : 'thermal']) }}">
+                    Switch to {{ $format === 'thermal' ? 'A5 paper' : 'thermal roll' }}
+                </a>
+                <button type="button" class="chip primary" onclick="window.print()">Print this preview</button>
+            </div>
+
+            @if($payment->isAutoWalletCredit())
+                <div class="sms-status">
+                    <p class="sms-status-title">Receipt SMS not used</p>
+                    <p class="sms-status-detail">This is automatic wallet credit, not a cash collection — no receipt SMS is sent.</p>
+                </div>
+            @else
+                <div id="sms-status-box" class="sms-status {{ $receiptSmsStatus ?: 'none' }}">
+                    @if($smsAlreadySent)
+                        <p class="sms-status-title">Already sent</p>
+                        <p class="sms-status-detail">
+                            Delivered to {{ $receiptSms->phone_number }}
+                            @if($receiptSms->sent_at)
+                                on {{ $receiptSms->sent_at->timezone(config('app.timezone'))->format('d M Y, h:i A') }}
+                            @endif.
+                            Sending again will be charged again.
+                        </p>
+                    @elseif($receiptSmsStatus === 'failed')
+                        <p class="sms-status-title">Previous send failed</p>
+                        <p class="sms-status-detail">{{ $receiptSms->failure_reason ?: $receiptSms->error_message ?: 'The last attempt did not go through.' }}</p>
+                    @elseif($receiptSmsStatus === 'pending')
+                        <p class="sms-status-title">Waiting to send</p>
+                        <p class="sms-status-detail">A receipt SMS is already queued for {{ $receiptSms->phone_number ?: 'this customer' }}.</p>
+                    @else
+                        <p class="sms-status-title">Not sent yet</p>
+                        <p class="sms-status-detail">
+                            @if($canSmsPhone)
+                                Ready to send to {{ $customer->formatted_phone ?: $customer->phone }}.
+                            @else
+                                No valid mobile number on this customer.
+                            @endif
+                        </p>
+                    @endif
+
+                    <div class="sms-status-actions">
+                        @if(! $canSmsPhone && ! $smsAlreadySent)
+                            @if($customer)
+                                <a class="chip" href="{{ route('customers.edit', $customer) }}">Add mobile number</a>
+                            @endif
+                        @elseif($receiptSmsStatus !== 'pending')
+                            <button
+                                type="button"
+                                class="chip {{ $smsAlreadySent ? '' : 'primary' }}"
+                                id="send-sms-btn"
+                                data-url="{{ route('payments.send-sms', $payment) }}"
+                                data-already-sent="{{ $smsAlreadySent ? '1' : '0' }}"
+                                data-phone="{{ $smsAlreadySent ? ($receiptSms->phone_number ?: '') : ($customer->formatted_phone ?: $customer->phone ?: '') }}"
+                                data-sent-at="{{ $smsAlreadySent && $receiptSms->sent_at ? $receiptSms->sent_at->timezone(config('app.timezone'))->format('d M Y, h:i A') : '' }}"
+                                title="Send this receipt to the customer's mobile number by SMS"
+                            >{{ $smsButtonLabel }}</button>
+                        @endif
+                    </div>
+                </div>
+                <span id="send-sms-note" class="sms-note" role="status" aria-live="polite"></span>
+            @endif
+        </div>
+
+        <div class="toolbar-section">
+            <div class="toolbar-section-head">
+                <h3 class="toolbar-section-title">2. Download PDF</h3>
+                <p class="toolbar-section-help">One A5 PDF with English and Tamil on the same receipt.</p>
+            </div>
+            <a class="pdf-card recommended" href="{{ route('payments.pdf', $payment) }}" title="Download bilingual A5 receipt PDF">
+                <div class="pdf-card-top">
+                    <span class="pdf-card-lang">English + Tamil</span>
+                    <span class="pdf-card-tag">A5 PDF</span>
+                </div>
+                <p class="pdf-card-desc">Single A5 receipt with English labels and Tamil translation together.</p>
+                <p class="pdf-card-file">receipt_…_en_ta.pdf</p>
+            </a>
+        </div>
+    </div>
 </div>
 @endunless
 
+@php
+    $biLabel = function (string $key) use ($bi): string {
+        [$e, $t] = $bi($key);
+
+        return '<span class="bi-en">'.e($e).'</span><span class="bi-ta">'.e($t).'</span>';
+    };
+@endphp
 <div class="sheet">
-@foreach($languages as $code)
-    @php
-        $label = $labels[$code];
-        $methodLabel = $label['methods'][$methodKey] ?? str_replace('_', ' ', (string) $methodKey);
-        $langClass = $code === 'si' ? 'lang-si' : ($code === 'ta' ? 'lang-ta' : '');
-    @endphp
-    <article class="receipt {{ $langClass }}">
+    <article class="receipt">
         <header class="receipt-head">
-            <p class="brand">{{ $label['scheme'] }}</p>
-            <h1 class="title">{{ $label['title'] }}</h1>
+            <p class="brand">{!! $biLabel('scheme') !!}</p>
+            <h1 class="title">{!! $biLabel('title') !!}</h1>
             <p class="subtitle">{{ $payment->receipt_number }} · {{ $payment->paidOnDisplay() }}</p>
             <div class="amount-block">
                 <div>
-                    <p class="amount-label">{{ $label['cash_received'] }}</p>
+                    <p class="amount-label">{!! $biLabel('cash_received') !!}</p>
                     <p class="amount-value">LKR {{ number_format($cashReceived, 2) }}</p>
                 </div>
-                <span class="badge">{{ $label['confirmed'] }}</span>
+                <span class="badge">{!! $biLabel('confirmed') !!}</span>
+            </div>
+            <div class="summary-row">
+                <div class="summary-box">
+                    <span class="label">{!! $biLabel('paid') !!}</span>
+                    <div class="value">LKR {{ number_format((float) $payment->amount, 2) }}</div>
+                </div>
+                <div class="summary-box">
+                    <span class="label">{!! $biLabel('method') !!}</span>
+                    <div class="value">
+                        <span class="bi-en">{{ $methodEn }}</span>
+                        <span class="bi-ta">{{ $methodTa }}</span>
+                    </div>
+                </div>
+                <div class="summary-box">
+                    <span class="label">{!! $biLabel('balance') !!}</span>
+                    <div class="value">LKR {{ number_format((float) ($billBalance ?? 0), 2) }}</div>
+                </div>
             </div>
         </header>
         <div class="body">
-            <div class="grid">
-                <div class="field">
-                    <span class="label">{{ $label['receipt'] }}</span>
-                    <div class="value">{{ $payment->receipt_number }}</div>
+            <span class="lang-pill">English · தமிழ்</span>
+
+            <section class="section">
+                <h2 class="section-title">{!! $biLabel('section_customer') !!}</h2>
+                <div class="grid">
+                    <div class="field full">
+                        <span class="label">{!! $biLabel('customer') !!}</span>
+                        <div class="value">{{ $customer?->full_name ?: '—' }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('account') !!}</span>
+                        <div class="value">{{ $customer?->account_number ?: '—' }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('phone') !!}</span>
+                        <div class="value">{{ $customer?->formatted_phone ?: ($customer?->phone ?: '—') }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('division') !!}</span>
+                        <div class="value">{{ $customer?->division?->name ?: '—' }}</div>
+                    </div>
+                    @if($customerAddress !== '')
+                    <div class="field full">
+                        <span class="label">{!! $biLabel('address') !!}</span>
+                        <div class="value">{{ $customerAddress }}</div>
+                    </div>
+                    @endif
                 </div>
-                <div class="field">
-                    <span class="label">{{ $label['date'] }}</span>
-                    <div class="value">{{ $payment->paidOnDisplay() }}</div>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title">{!! $biLabel('section_payment') !!}</h2>
+                <div class="grid">
+                    <div class="field">
+                        <span class="label">{!! $biLabel('receipt') !!}</span>
+                        <div class="value">{{ $payment->receipt_number }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('date') !!}</span>
+                        <div class="value">{{ $payment->paidOnDisplay() }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('bill') !!}</span>
+                        <div class="value">{{ $bill?->bill_number ?? '—' }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('received') !!}</span>
+                        <div class="value">{{ $payment->receivedByLabel() }}</div>
+                    </div>
+                    @if($billPeriod)
+                    <div class="field">
+                        <span class="label">{!! $biLabel('bill_period') !!}</span>
+                        <div class="value">{{ $billPeriod }}</div>
+                    </div>
+                    @endif
+                    @if($bill?->due_date)
+                    <div class="field">
+                        <span class="label">{!! $biLabel('bill_due') !!}</span>
+                        <div class="value">{{ $bill->due_date->format('d M Y') }}</div>
+                    </div>
+                    @endif
+                    @if($bill)
+                    <div class="field">
+                        <span class="label">{!! $biLabel('bill_total') !!}</span>
+                        <div class="value">LKR {{ number_format((float) $bill->total_amount, 2) }}</div>
+                    </div>
+                    @endif
+                    <div class="field">
+                        <span class="label">{!! $biLabel('method') !!}</span>
+                        <div class="value">
+                            <span class="bi-en">{{ $methodEn }}</span>
+                            <span class="bi-ta">{{ $methodTa }}</span>
+                        </div>
+                    </div>
+                    @if($payment->reference)
+                    <div class="field full">
+                        <span class="label">{!! $biLabel('reference') !!}</span>
+                        <div class="value">{{ $payment->reference }}</div>
+                    </div>
+                    @endif
+                    @if(filled($payment->notes) && ! $payment->isAutoWalletCredit())
+                    <div class="field full">
+                        <span class="label">{!! $biLabel('notes') !!}</span>
+                        <div class="value">{{ $payment->notes }}</div>
+                    </div>
+                    @endif
                 </div>
-                <div class="field full">
-                    <span class="label">{{ $label['customer'] }}</span>
-                    <div class="value">{{ $payment->customer?->full_name }}</div>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title">{!! $biLabel('section_settlement') !!}</h2>
+                <div class="grid">
+                    <div class="field">
+                        <span class="label">{!! $biLabel('cash_received') !!}</span>
+                        <div class="value">LKR {{ number_format($cashReceived, 2) }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('paid') !!}</span>
+                        <div class="value">LKR {{ number_format((float) $payment->amount, 2) }}</div>
+                    </div>
+                    @if($walletAdded > 0)
+                    <div class="field">
+                        <span class="label">{!! $biLabel('wallet_added') !!}</span>
+                        <div class="value">LKR {{ number_format($walletAdded, 2) }}</div>
+                    </div>
+                    @endif
+                    @if($walletUsed > 0)
+                    <div class="field">
+                        <span class="label">{!! $biLabel('wallet_used') !!}</span>
+                        <div class="value">LKR {{ number_format($walletUsed, 2) }}</div>
+                    </div>
+                    @endif
+                    <div class="field">
+                        <span class="label">{!! $biLabel('wallet_balance') !!}</span>
+                        <div class="value">LKR {{ number_format($walletBalance, 2) }}</div>
+                    </div>
+                    <div class="field">
+                        <span class="label">{!! $biLabel('balance') !!}</span>
+                        <div class="value">LKR {{ number_format((float) ($billBalance ?? 0), 2) }}</div>
+                    </div>
                 </div>
-                <div class="field">
-                    <span class="label">{{ $label['account'] }}</span>
-                    <div class="value">{{ $payment->customer?->account_number }}</div>
-                </div>
-                <div class="field">
-                    <span class="label">{{ $label['bill'] }}</span>
-                    <div class="value">{{ $payment->bill?->bill_number ?? '—' }}</div>
-                </div>
-                <div class="field">
-                    <span class="label">{{ $label['method'] }}</span>
-                    <div class="value">{{ $methodLabel }}</div>
-                </div>
-                <div class="field">
-                    <span class="label">{{ $label['paid'] }}</span>
-                    <div class="value">LKR {{ number_format((float) $payment->amount, 2) }}</div>
-                </div>
-                @if($walletAdded > 0)
-                <div class="field">
-                    <span class="label">{{ $label['wallet_added'] }}</span>
-                    <div class="value">LKR {{ number_format($walletAdded, 2) }}</div>
-                </div>
-                @endif
-                @if($walletUsed > 0)
-                <div class="field">
-                    <span class="label">{{ $label['wallet_used'] }}</span>
-                    <div class="value">LKR {{ number_format($walletUsed, 2) }}</div>
-                </div>
-                @endif
-                <div class="field">
-                    <span class="label">{{ $label['wallet_balance'] }}</span>
-                    <div class="value">LKR {{ number_format($walletBalance, 2) }}</div>
-                </div>
-                <div class="field">
-                    <span class="label">{{ $label['received'] }}</span>
-                    <div class="value">{{ $payment->receivedByLabel() }}</div>
-                </div>
-                @if($payment->reference)
-                <div class="field full">
-                    <span class="label">{{ $label['reference'] }}</span>
-                    <div class="value">{{ $payment->reference }}</div>
-                </div>
-                @endif
-                @if($billBalance !== null)
-                <div class="field full">
-                    <span class="label">{{ $label['balance'] }}</span>
-                    <div class="value">LKR {{ number_format((float) $billBalance, 2) }}</div>
-                </div>
-                @endif
-            </div>
+            </section>
+
             <div class="footer">
-                <div class="thanks">{{ $label['thanks'] }}</div>
-                <div>{{ $label['contact'] }}</div>
+                <div>
+                    <div class="thanks">{!! $biLabel('thanks') !!}</div>
+                    <div>{!! $biLabel('contact') !!}</div>
+                </div>
+                <div class="footer-meta">{!! $biLabel('generated') !!}: {{ now()->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</div>
             </div>
         </div>
     </article>
-@endforeach
 </div>
 
 @unless($public)
 <script>
-    // "Send SMS" posts in the background so this page does not reload (and print again).
+    // "Send SMS" asks first, then posts in the background so this page does not reload/print again.
     (function () {
         var button = document.getElementById('send-sms-btn');
         var note = document.getElementById('send-sms-note');
+        var statusBox = document.getElementById('sms-status-box');
         if (!button) { return; }
 
+        function markAlreadySent(phone, sentAt) {
+            if (!statusBox) { return; }
+            statusBox.className = 'sms-status sent';
+            var when = sentAt ? (' on ' + sentAt) : '';
+            var to = phone ? (' to ' + phone) : '';
+            statusBox.querySelector('.sms-status-title').textContent = 'Already sent';
+            statusBox.querySelector('.sms-status-detail').textContent =
+                'Delivered' + to + when + '. Sending again will be charged again.';
+            button.dataset.alreadySent = '1';
+            if (phone) { button.dataset.phone = phone; }
+            if (sentAt) { button.dataset.sentAt = sentAt; }
+            button.textContent = 'Send SMS again';
+            button.classList.remove('primary');
+        }
+
+        function confirmSend(again) {
+            var phone = button.dataset.phone || 'the customer';
+            if (again || button.dataset.alreadySent === '1') {
+                var sentAt = button.dataset.sentAt ? (' on ' + button.dataset.sentAt) : '';
+                return confirm(
+                    'A receipt SMS was already sent to ' + phone + sentAt + '.\n\n' +
+                    'Send it again? This will be charged again.'
+                );
+            }
+            return confirm('Send the receipt SMS to ' + phone + ' now?');
+        }
+
         async function send(again) {
+            if (!confirmSend(again)) { return; }
+
             var label = button.textContent;
             button.disabled = true;
             button.textContent = 'Sending...';
@@ -454,27 +1093,39 @@
                     body: JSON.stringify({ again: again })
                 });
                 var data = await response.json();
-                note.textContent = data.message || (response.ok ? 'Done.' : 'Could not send the SMS.');
-                note.className = 'sms-note ' + (data.success ? 'ok' : 'bad');
 
-                if (data.already_sent && confirm(data.message + '\n\nSend it again? It is charged again.')) {
-                    button.disabled = false;
-                    button.textContent = label;
-                    return send(true);
+                if (data.already_sent && !again) {
+                    note.textContent = data.message || 'This receipt SMS was already sent.';
+                    note.className = 'sms-note bad';
+                    markAlreadySent(button.dataset.phone, button.dataset.sentAt);
+                    if (confirm((data.message || 'Already sent.') + '\n\nSend it again? It is charged again.')) {
+                        button.disabled = false;
+                        button.textContent = label;
+                        return send(true);
+                    }
+                } else {
+                    note.textContent = data.message || (response.ok ? 'Done.' : 'Could not send the SMS.');
+                    note.className = 'sms-note ' + (data.success ? 'ok' : 'bad');
+                    if (data.success) {
+                        var nowLabel = new Date().toLocaleString();
+                        markAlreadySent(button.dataset.phone, nowLabel);
+                    }
                 }
             } catch (error) {
                 note.textContent = 'Could not reach the server. Try again.';
                 note.className = 'sms-note bad';
             }
             button.disabled = false;
-            button.textContent = label;
+            button.textContent = button.dataset.alreadySent === '1' ? 'Send SMS again' : label;
         }
 
-        button.addEventListener('click', function () { send(false); });
+        button.addEventListener('click', function () {
+            send(button.dataset.alreadySent === '1');
+        });
     })();
 
     // Only auto-print when a single language is chosen (office thermal / quick print).
-    @if($language !== 'all' && $format === 'thermal')
+    @if($format === 'thermal')
     window.addEventListener('load', function () { window.print(); });
     @endif
 </script>

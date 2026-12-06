@@ -415,7 +415,7 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-2 text-right">
-                                        <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="text-xs font-medium text-slate-700 hover:text-slate-900">Receipt</a>
+                                        @include('partials.receipt-actions', ['payment' => $payment, 'compact' => true])
                                     </td>
                                 </tr>
                             @empty

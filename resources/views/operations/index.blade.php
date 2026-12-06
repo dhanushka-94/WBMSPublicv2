@@ -275,16 +275,20 @@
                                             <div class="text-xs font-normal text-indigo-600">Bill Rs. {{ number_format($payment->amount, 2) }} · Wallet +Rs. {{ number_format($payment->walletAddedAmount(), 2) }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap">
-                                        <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="text-xs font-medium text-slate-700 hover:text-slate-900">Receipt</a>
-                                        @if(auth()->user()->isSuperAdmin())
-                                            <a href="{{ route('payments.edit', $payment) }}" class="ml-2 text-xs font-medium text-blue-700 hover:text-blue-900">Edit</a>
-                                        @endif
-                                        <form method="POST" action="{{ route('payments.destroy', $payment) }}" class="ml-2 inline" onsubmit="return confirm('Delete this payment?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-xs font-medium text-red-700 hover:text-red-900">Delete</button>
-                                        </form>
+                                    <td class="px-4 py-3 text-right">
+                                        <div class="flex flex-col items-end gap-2">
+                                            @include('partials.receipt-actions', ['payment' => $payment, 'compact' => true])
+                                            <div class="whitespace-nowrap">
+                                                @if(auth()->user()->isSuperAdmin())
+                                                    <a href="{{ route('payments.edit', $payment) }}" class="text-xs font-medium text-blue-700 hover:text-blue-900">Edit</a>
+                                                @endif
+                                                <form method="POST" action="{{ route('payments.destroy', $payment) }}" class="ml-2 inline" onsubmit="return confirm('Delete this payment?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="text-xs font-medium text-red-700 hover:text-red-900">Delete</button>
+                                                </form>
+                                            </div>
+                                        </div>
                                     </td>
                                 </tr>
                             @empty

@@ -50,10 +50,14 @@
             <h2 class="text-sm font-semibold mb-2">Receipts</h2>
             <div class="space-y-2">
                 @foreach($bill->payments as $payment)
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="text-blue-700 hover:text-blue-900">
-                            {{ $payment->receipt_number }} — LKR {{ number_format($payment->exactPaidAmount(), 2) }} — {{ $payment->paidOnDisplay() }}
-                        </a>
+                    <div class="flex flex-wrap items-start justify-between gap-3 text-sm">
+                        <div>
+                            <div class="font-medium text-gray-900">{{ $payment->receipt_number }}</div>
+                            <div class="text-gray-600">LKR {{ number_format($payment->exactPaidAmount(), 2) }} — {{ $payment->paidOnDisplay() }}</div>
+                            <div class="mt-2">
+                                @include('partials.receipt-actions', ['payment' => $payment, 'compact' => true])
+                            </div>
+                        </div>
                         <div class="flex items-start gap-3">
                             @unless($payment->isAutoWalletCredit())
                                 <div>

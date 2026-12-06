@@ -95,6 +95,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('payments/collect', [PaymentCollectionController::class, 'store'])->name('payments.collect.store');
     Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::get('payments/{payment}/receipt', [PaymentController::class, 'print'])->name('payments.receipt');
+    Route::get('payments/{payment}/pdf', [PaymentController::class, 'pdf'])->name('payments.pdf');
     Route::post('payments/{payment}/send-sms', [PaymentController::class, 'sendSms'])->name('payments.send-sms');
     Route::get('payments/{payment}/edit', [PaymentController::class, 'edit'])->name('payments.edit');
     Route::put('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');

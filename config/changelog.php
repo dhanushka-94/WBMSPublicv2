@@ -2,6 +2,18 @@
 
 return [
     [
+        'version' => '2.6.44',
+        'date' => '7 December 2026',
+        'title' => 'Bilingual A5 receipt PDF with clearer office tools',
+        'changes' => [
+            'Payment receipt is bilingual on one A5 page: English labels with Tamil translation together (view, print, and PDF).',
+            'Receipt document is more detailed: customer / payment / settlement sections, phone, division, address, billing period, due date, bill total, notes, and generated timestamp.',
+            'One Download PDF action for the bilingual receipt, from the receipt page, Payments, Bill receipts, Customer payments, Operations, and Edit Payment.',
+            'Receipt page Send SMS asks for confirmation first, shows if a receipt SMS was already sent (phone + time), and warns before send-again charges.',
+        ],
+
+    ],
+    [
         'version' => '2.6.43',
         'date' => '2 December 2026',
         'title' => 'Process queued SMS every minute via scheduler',
@@ -9,6 +21,7 @@ return [
             'Laravel scheduler now runs queue:work --stop-when-empty every minute so Custom SMS (and other queued jobs) leave Pending without a permanent Supervisor worker. Requires the usual server cron: * * * * * php artisan schedule:run.',
         ],
     ],
+
     [
         'version' => '2.6.42',
         'date' => '2 December 2026',

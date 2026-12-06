@@ -87,16 +87,18 @@
                                     ])
                                 @endif                            </td>
                             <td class="px-4 py-3">
-                                <div class="flex justify-end gap-2">
-                                    <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="rounded bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-200">Receipt</a>
-                                    @if(auth()->user()->isSuperAdmin())
-                                        <a href="{{ route('payments.edit', $payment) }}" class="rounded bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-200">Edit</a>
-                                    @endif
-                                    <form method="POST" action="{{ route('payments.destroy', $payment) }}" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-200">Delete</button>
-                                    </form>
+                                <div class="flex flex-col items-end gap-2">
+                                    @include('partials.receipt-actions', ['payment' => $payment, 'compact' => true])
+                                    <div class="flex justify-end gap-2">
+                                        @if(auth()->user()->isSuperAdmin())
+                                            <a href="{{ route('payments.edit', $payment) }}" class="rounded bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-200">Edit</a>
+                                        @endif
+                                        <form method="POST" action="{{ route('payments.destroy', $payment) }}" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="rounded bg-red-100 px-2 py-1 text-xs font-medium text-red-800 hover:bg-red-200">Delete</button>
+                                        </form>
+                                    </div>
                                 </div>
                             </td>
                         </tr>

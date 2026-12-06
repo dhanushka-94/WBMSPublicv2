@@ -104,7 +104,9 @@
 
         <div class="flex flex-wrap items-center gap-3 pt-2">
             <button type="submit" class="rounded-lg bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700">Save changes</button>
-            <a href="{{ route('payments.receipt', $payment) }}" target="_blank" class="rounded-lg bg-gray-100 px-5 py-2 font-semibold text-gray-700 hover:bg-gray-200">Print receipt</a>
+            <div class="flex flex-wrap items-center gap-2">
+                @include('partials.receipt-actions', ['payment' => $payment])
+            </div>
             <a href="{{ route('payments.index') }}" class="rounded-lg bg-gray-100 px-5 py-2 font-semibold text-gray-700 hover:bg-gray-200">← Back to payments</a>
         </div>
     </form>
