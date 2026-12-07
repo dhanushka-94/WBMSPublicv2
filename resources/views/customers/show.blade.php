@@ -12,9 +12,9 @@
 @endphp
 <div class="min-h-screen bg-slate-50 py-6">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
+        
         <div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
+                <div>
                 <p class="text-sm text-slate-500">Customer</p>
                 <h1 class="text-2xl font-semibold text-slate-900">{{ $customer->full_name }}</h1>
                 <p class="mt-1 text-sm text-slate-600 font-mono">{{ $customer->account_number }}
@@ -22,7 +22,7 @@
                         · Meter {{ $customer->meter_number }}
                     @endif
                 </p>
-            </div>
+                </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="#make-payment" class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">
                     <i class="fas fa-hand-holding-usd mr-2"></i>Make Payment
@@ -66,6 +66,7 @@
 
         <nav class="mb-6 flex gap-2 overflow-x-auto pb-1 text-sm">
             <a href="#overview" class="whitespace-nowrap rounded-full bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Overview</a>
+            <a href="#starting-position" class="whitespace-nowrap rounded-full bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Starting</a>
             <a href="#charts" class="whitespace-nowrap rounded-full bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Charts</a>
             <a href="#readings" class="whitespace-nowrap rounded-full bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Readings</a>
             <a href="#customer-bills" class="whitespace-nowrap rounded-full bg-white px-3 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Bills</a>
@@ -81,9 +82,9 @@
             <div class="lg:col-span-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="bg-slate-800 px-5 py-5 text-white">
                     <div class="flex items-center gap-4">
-                        @if($customer->profile_photo)
+                                @if($customer->profile_photo)
                             <img class="h-16 w-16 rounded-full object-cover ring-2 ring-white/40 cursor-pointer" src="{{ $customer->profile_photo_url }}" alt="{{ $customer->full_name }}" data-lightbox>
-                        @else
+                                @else
                             <div class="flex h-16 w-16 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40">
                                 <i class="fas fa-user text-xl"></i>
                             </div>
@@ -99,7 +100,23 @@
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Division</span><span class="font-medium text-slate-900">{{ $customer->division->name ?? '—' }}</span></div>
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Phone</span><span class="font-medium text-slate-900">{{ $customer->phone ?: '—' }}</span></div>
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Last bill</span><span class="font-medium text-slate-900">{{ $lastBill ? 'Rs. '.number_format($lastBill->total_amount, 2) : '—' }}</span></div>
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Initial reading</span><span class="font-medium text-slate-900">
+                        @if(!is_null($startingInitialReading))
+                            @units($startingInitialReading)
+                        @elseif($startingMeters->isNotEmpty())
+                            {{ $startingMeters->count() }} meters
+                        @else
+                            —
+                        @endif
+                    </span></div>
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Current reading</span><span class="font-medium text-slate-900">@if($currentReading)@units($currentReading->current_reading)@else—@endif</span></div>
+                    <div class="flex justify-between gap-3"><span class="text-slate-500">Initial outstanding</span><span class="font-medium text-amber-800">
+                        @if($startingOpeningOutstanding > 0)
+                            Rs. {{ number_format($startingOpeningOutstanding, 2) }}
+                        @else
+                            —
+                        @endif
+                    </span></div>
                     <div class="flex justify-between gap-3"><span class="text-slate-500">Wallet</span><span class="font-medium text-teal-700">Rs. {{ number_format($customer->wallet_balance, 2) }}</span></div>
                 </div>
             </div>
@@ -144,6 +161,66 @@
                         <span class="text-xs text-teal-400">·</span>
                         <a href="#wallet" class="text-xs font-medium text-teal-700 hover:text-teal-900">Wallet history</a>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        {{-- Starting position: initial meter reading + opening outstanding --}}
+        <section id="starting-position" class="mb-8 scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-200 bg-slate-800 px-6 py-4">
+                <h2 class="text-lg font-semibold text-white">Starting position</h2>
+                <p class="text-sm text-slate-300">Initial meter reading and opening outstanding when this account began</p>
+            </div>
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div class="rounded-lg border border-violet-100 bg-violet-50/60 p-4">
+                    <p class="text-xs font-medium uppercase text-violet-700">Initial reading</p>
+                    @if($startingMeters->isEmpty())
+                        <p class="mt-2 text-sm text-slate-500">No meter on this account.</p>
+                    @elseif($startingMeters->count() === 1)
+                        @php($startMeter = $startingMeters->first())
+                        <p class="mt-1 text-2xl font-bold tabular-nums text-violet-950">@units($startMeter->initial_reading)</p>
+                        <p class="mt-1 text-sm text-violet-800">Meter {{ $startMeter->meter_number }} · now @units($startMeter->current_reading)</p>
+                        <a href="{{ route('customers.meters', $customer) }}" class="mt-2 inline-block text-xs font-medium text-violet-700 hover:text-violet-900">Manage meters</a>
+                    @else
+                        <ul class="mt-3 space-y-2 text-sm">
+                            @foreach($startingMeters as $startMeter)
+                                <li class="flex items-center justify-between gap-3 rounded-md bg-white/80 px-3 py-2">
+                                    <span class="font-medium text-slate-800">{{ $startMeter->meter_number }}</span>
+                                    <span class="tabular-nums text-violet-900">@units($startMeter->initial_reading) <span class="text-slate-400">→</span> @units($startMeter->current_reading)</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <a href="{{ route('customers.meters', $customer) }}" class="mt-3 inline-block text-xs font-medium text-violet-700 hover:text-violet-900">Manage meters</a>
+                    @endif
+                </div>
+                <div class="rounded-lg border border-amber-100 bg-amber-50/60 p-4">
+                    <p class="text-xs font-medium uppercase text-amber-700">Initial outstanding</p>
+                    @if($startingOpeningOutstanding <= 0)
+                        <p class="mt-1 text-2xl font-bold text-amber-950">Rs. 0.00</p>
+                        <p class="mt-1 text-sm text-amber-800">No opening-balance bill on this account.</p>
+                    @else
+                        <p class="mt-1 text-2xl font-bold tabular-nums text-amber-950">Rs. {{ number_format($startingOpeningOutstanding, 2) }}</p>
+                        <p class="mt-1 text-sm text-amber-800">
+                            Remaining on opening bill(s):
+                            <span class="font-semibold">Rs. {{ number_format($startingOpeningRemaining, 2) }}</span>
+                        </p>
+                        @if($openingBills->isNotEmpty())
+                            <ul class="mt-3 space-y-1.5 text-sm">
+                                @foreach($openingBills as $ob)
+                                    <li class="flex flex-wrap items-center justify-between gap-2">
+                                        <a href="{{ route('bills.show', $ob) }}" class="font-medium text-amber-900 hover:underline">{{ $ob->bill_number }}</a>
+                                        <span class="tabular-nums text-slate-700">Rs. {{ number_format($ob->total_amount, 2) }}
+                                            @if($ob->balance_amount > 0)
+                                                <span class="text-amber-700">(Rs. {{ number_format($ob->balance_amount, 2) }} left)</span>
+                                            @else
+                                                <span class="text-emerald-700">(paid)</span>
+                                            @endif
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
                 </div>
             </div>
         </section>
@@ -231,7 +308,7 @@
                         @endforelse
                     </tbody>
                 </table>
-            </div>
+                                </div>
             @if($customerReadings->hasPages())
                 <div class="border-t border-slate-200 px-4 py-3">{{ $customerReadings->links() }}</div>
             @endif
@@ -243,7 +320,7 @@
                 <div class="bg-orange-500 px-6 py-4">
                     <h2 class="text-lg font-semibold text-white">Bills</h2>
                     <p class="text-sm text-orange-100">{{ $financialSummary['bills'] }} total · filter below</p>
-                </div>
+                            </div>
                 <form method="GET" action="{{ route('customers.show', $customer) }}#customer-bills" class="grid grid-cols-1 gap-3 border-b border-slate-200 p-4 md:grid-cols-4">
                     @foreach($paymentFilters as $key => $value)
                         @if($value !== '')
@@ -259,7 +336,7 @@
                     <div>
                         <label class="mb-1 block text-xs text-slate-500">Search</label>
                         <input type="search" name="bill_q" value="{{ $billFilters['bill_q'] }}" placeholder="Bill number" class="w-full rounded-md border-slate-300 text-sm">
-                    </div>
+                        </div>
                     <div>
                         <label class="mb-1 block text-xs text-slate-500">Status</label>
                         <select name="bill_status" class="w-full rounded-md border-slate-300 text-sm">
@@ -269,11 +346,11 @@
                             @endforeach
                         </select>
                     </div>
-                    <div>
+                            <div>
                         <label class="mb-1 block text-xs text-slate-500">From</label>
                         <input type="date" name="bill_from" value="{{ $billFilters['bill_from'] }}" class="w-full rounded-md border-slate-300 text-sm">
-                    </div>
-                    <div>
+                            </div>
+                            <div>
                         <label class="mb-1 block text-xs text-slate-500">To</label>
                         <input type="date" name="bill_to" value="{{ $billFilters['bill_to'] }}" class="w-full rounded-md border-slate-300 text-sm">
                     </div>
@@ -322,17 +399,17 @@
                             @endforelse
                         </tbody>
                     </table>
-                </div>
+                            </div>
                 @if($customerBills->hasPages())
                     <div class="border-t px-4 py-3">{{ $customerBills->links() }}</div>
-                @endif
+                            @endif
             </div>
 
             <div id="customer-payments" class="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div class="bg-emerald-600 px-6 py-4">
                     <h2 class="text-lg font-semibold text-white">Payments</h2>
                     <p class="text-sm text-emerald-100">{{ $financialSummary['payments'] }} receipts · date &amp; time on each</p>
-                </div>
+                            </div>
                 <form method="GET" action="{{ route('customers.show', $customer) }}#customer-payments" class="grid grid-cols-1 gap-3 border-b border-slate-200 p-4 md:grid-cols-4">
                     @foreach($billFilters as $key => $value)
                         @if($value !== '')
@@ -344,8 +421,8 @@
                     @endif
                     @if(request('readings_page'))
                         <input type="hidden" name="readings_page" value="{{ request('readings_page') }}">
-                    @endif
-                    <div>
+                            @endif
+                            <div>
                         <label class="mb-1 block text-xs text-slate-500">Search</label>
                         <input type="search" name="payment_q" value="{{ $paymentFilters['payment_q'] }}" placeholder="Receipt, bill, reference" class="w-full rounded-md border-slate-300 text-sm">
                     </div>
@@ -357,12 +434,12 @@
                                 <option value="{{ $method }}" @selected($paymentFilters['payment_method'] === $method)>{{ str_replace('_', ' ', ucfirst($method)) }}</option>
                             @endforeach
                         </select>
-                    </div>
-                    <div>
+                            </div>
+                            <div>
                         <label class="mb-1 block text-xs text-slate-500">From</label>
                         <input type="date" name="payment_from" value="{{ $paymentFilters['payment_from'] }}" class="w-full rounded-md border-slate-300 text-sm">
-                    </div>
-                    <div>
+                            </div>
+                            <div>
                         <label class="mb-1 block text-xs text-slate-500">To</label>
                         <input type="date" name="payment_to" value="{{ $paymentFilters['payment_to'] }}" class="w-full rounded-md border-slate-300 text-sm">
                     </div>
@@ -423,11 +500,11 @@
                             @endforelse
                         </tbody>
                     </table>
-                </div>
+                            </div>
                 @if($customerPayments->hasPages())
                     <div class="border-t px-4 py-3">{{ $customerPayments->links() }}</div>
-                @endif
-            </div>
+                            @endif
+                        </div>
         </div>
 
         {{-- 5. Make Payment --}}
@@ -670,34 +747,34 @@
                             <p class="text-xs uppercase text-slate-500">Connection date</p>
                             <p class="mt-1 text-slate-900">{{ $customer->connection_date?->format('M d, Y') ?? 'Not set' }}</p>
                         </div>
-                        @if($customer->email)
-                        <div>
+                            @if($customer->email)
+                            <div>
                             <p class="text-xs uppercase text-slate-500">Email</p>
                             <p class="mt-1 text-slate-900">{{ $customer->email }}</p>
-                        </div>
-                        @endif
-                        <div>
+                            </div>
+                            @endif
+                            <div>
                             <p class="text-xs uppercase text-slate-500">Phone</p>
                             <p class="mt-1 text-slate-900">{{ $customer->phone ?: '—' }}</p>
-                        </div>
-                        @if($customer->phone_two)
-                        <div>
+                            </div>
+                            @if($customer->phone_two)
+                            <div>
                             <p class="text-xs uppercase text-slate-500">Phone (secondary)</p>
                             <p class="mt-1 text-slate-900">{{ $customer->phone_two }}</p>
-                        </div>
-                        @endif
-                        @if($customer->nic)
-                        <div>
+                            </div>
+                            @endif
+                            @if($customer->nic)
+                            <div>
                             <p class="text-xs uppercase text-slate-500">NIC</p>
                             <p class="mt-1 text-slate-900">{{ $customer->nic }}</p>
-                        </div>
-                        @endif
-                        @if($customer->epf_number)
-                        <div>
+                            </div>
+                            @endif
+                            @if($customer->epf_number)
+                            <div>
                             <p class="text-xs uppercase text-slate-500">EPF</p>
                             <p class="mt-1 text-slate-900">{{ $customer->epf_number }}</p>
-                        </div>
-                        @endif
+                            </div>
+                            @endif
                         @if($customer->deposit_amount > 0)
                         <div>
                             <p class="text-xs uppercase text-slate-500">Deposit</p>
@@ -708,9 +785,9 @@
                         <div class="md:col-span-2">
                             <p class="text-xs uppercase text-slate-500">Address</p>
                             <p class="mt-1 text-slate-900">
-                                {{ $customer->address }}
-                                @if($customer->city), {{ $customer->city }}@endif
-                                @if($customer->postal_code) {{ $customer->postal_code }}@endif
+                                    {{ $customer->address }}
+                                    @if($customer->city), {{ $customer->city }}@endif
+                                    @if($customer->postal_code) {{ $customer->postal_code }}@endif
                             </p>
                         </div>
                         @endif
@@ -735,24 +812,24 @@
                         <h3 class="font-semibold text-white"><i class="fas fa-tachometer-alt mr-2"></i>Water meters ({{ $activeMeters->count() }})</h3>
                     </div>
                     <div class="space-y-3 p-5">
-                        @foreach($activeMeters as $meter)
+                            @foreach($activeMeters as $meter)
                             <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-4">
-                                <div>
+                                    <div>
                                     <p class="font-medium text-slate-900">{{ $meter->meter_number }}</p>
                                     <p class="text-sm text-slate-500">
-                                        {{ $meter->meter_brand }} {{ $meter->meter_model }}
-                                        ({{ $meter->meter_size }}mm {{ ucfirst($meter->meter_type) }})
-                                    </p>
+                                            {{ $meter->meter_brand }} {{ $meter->meter_model }} 
+                                            ({{ $meter->meter_size }}mm {{ ucfirst($meter->meter_type) }})
+                                        </p>
                                     @if($meter->location_notes)
                                         <p class="mt-1 text-sm text-slate-600">{{ $meter->location_notes }}</p>
                                     @endif
-                                </div>
-                                <div class="text-right">
+                                    </div>
+                                    <div class="text-right">
                                     <p class="text-lg font-bold text-violet-700">@units($meter->current_reading)</p>
                                     <p class="text-xs text-slate-500">Current reading</p>
                                 </div>
                             </div>
-                        @endforeach
+                            @endforeach
                     </div>
                 </div>
                 @endif
@@ -870,4 +947,4 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
-@endsection
+@endsection 

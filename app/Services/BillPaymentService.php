@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\WalletEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class BillPaymentService
@@ -61,6 +62,8 @@ class BillPaymentService
                 'reference' => $reference,
                 'notes' => $notes,
                 'received_by' => $userId,
+                // One Take Payment click → one customer receipt batch (even if many bills).
+                'collection_batch_id' => (string) Str::uuid(),
                 // SMS is sent once below with the exact cash received (bill + wallet overpayment).
                 'skip_sms' => true,
             ];

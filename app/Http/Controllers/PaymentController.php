@@ -51,7 +51,43 @@ class PaymentController extends Controller
             ->paginate(25)
             ->withQueryString();
 
+        $this->appendCollectionTotals($payments->getCollection());
+
         return view('payments.index', compact('payments', 'query'));
+    }
+
+    /**
+     * Attach customer-facing collection totals for the Payments list (avoids N+1).
+     */
+    private function appendCollectionTotals($payments): void
+    {
+        $batchIds = $payments->pluck('collection_batch_id')->filter()->unique()->values();
+        $byBatch = collect();
+        if ($batchIds->isNotEmpty()) {
+            $byBatch = Payment::query()
+                ->with('overpaymentEntries')
+                ->whereIn('collection_batch_id', $batchIds->all())
+                ->get()
+                ->groupBy('collection_batch_id');
+        }
+
+        foreach ($payments as $payment) {
+            $siblings = collect([$payment]);
+            if (filled($payment->collection_batch_id) && $byBatch->has($payment->collection_batch_id)) {
+                $siblings = $byBatch->get($payment->collection_batch_id);
+            } elseif (! $payment->isAutoWalletCredit() && $payment->paid_on && $payment->received_by) {
+                $siblings = $payment->collectionPayments();
+            }
+
+            $cash = round((float) $siblings
+                ->filter(fn (Payment $row) => $row->payment_method !== 'wallet')
+                ->sum(fn (Payment $row) => $row->exactPaidAmount()), 2);
+            $parts = $siblings->count();
+
+            $payment->setAttribute('collection_cash_received', $cash > 0 ? $cash : $payment->exactPaidAmount());
+            $payment->setAttribute('collection_parts', $parts);
+            $payment->setAttribute('is_collection_slice', $parts > 1);
+        }
     }
 
     public function edit(Payment $payment): View
@@ -127,7 +163,8 @@ class PaymentController extends Controller
     }
 
     /**
-     * Download the bilingual payment receipt as a PDF (A4): English with Tamil on the same page.
+     * Download the bilingual payment receipt as a PDF (A5): English with Tamil on the same page.
+     * Multi-bill Take Payment collections show the full customer paid amount.
      */
     public function pdf(Request $request, Payment $payment): Response
     {

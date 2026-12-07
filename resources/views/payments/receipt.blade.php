@@ -602,7 +602,7 @@
             'scheme' => 'Dunsinane Water Supply Scheme',
             'title' => 'Payment Receipt',
             'lang_name' => 'English',
-            'paid' => 'Applied to this bill',
+            'paid' => 'Applied to bill(s)',
             'cash_received' => 'Cash / payment received',
             'wallet_used' => 'Taken from wallet',
             'wallet_added' => 'Added to wallet',
@@ -623,10 +623,13 @@
             'received' => 'Received by',
             'reference' => 'Reference',
             'notes' => 'Notes',
-            'balance' => 'Bill balance after payment',
+            'balance' => 'Open bill balance after payment',
             'section_customer' => 'Customer details',
             'section_payment' => 'Payment details',
+            'section_bills' => 'Applied to bills',
             'section_settlement' => 'Settlement summary',
+            'bill_applied' => 'Applied',
+            'bill_remaining' => 'Bill balance now',
             'thanks' => 'Thank you for your payment.',
             'contact' => 'Keep this receipt for your records.',
             'generated' => 'Generated',
@@ -643,7 +646,7 @@
             'scheme' => 'ඩන්සිනේන් ජල සැපයුම් ව්‍යාපෘතිය',
             'title' => 'ගෙවීම් රිසිට්පත',
             'lang_name' => 'සිංහල',
-            'paid' => 'මෙම බිලට යොදන ලද්දේ',
+            'paid' => 'බිල්/බිල්වලට යොදන ලද්දේ',
             'cash_received' => 'ලැබුණු මුදල් / ගෙවීම',
             'wallet_used' => 'පසුම්බියෙන් ගත්තේ',
             'wallet_added' => 'පසුම්බියට එකතු කළේ',
@@ -664,10 +667,13 @@
             'received' => 'ලබාගත්තේ',
             'reference' => 'යොමු අංකය',
             'notes' => 'සටහන්',
-            'balance' => 'ගෙවීමෙන් පසු බිල් ශේෂය',
+            'balance' => 'ගෙවීමෙන් පසු විවෘත බිල් ශේෂය',
             'section_customer' => 'පාරිභෝගික විස්තර',
             'section_payment' => 'ගෙවීම් විස්තර',
+            'section_bills' => 'බිල්වලට යෙදුම',
             'section_settlement' => 'පියවීම් සාරාංශය',
+            'bill_applied' => 'යෙදුවේ',
+            'bill_remaining' => 'දැන් බිල් ශේෂය',
             'thanks' => 'ඔබගේ ගෙවීමට ස්තූතියි.',
             'contact' => 'මෙම රිසිට්පත ඔබේ වාර්තා සඳහා තබාගන්න.',
             'generated' => 'නිකුත් කළේ',
@@ -684,7 +690,7 @@
             'scheme' => 'டன்சினேன் நீர் வழங்கல் திட்டம்',
             'title' => 'கட்டண ரசீது',
             'lang_name' => 'தமிழ்',
-            'paid' => 'இந்த பிலில் பயன்படுத்தியது',
+            'paid' => 'பில்(கள்)க்கு பயன்படுத்தியது',
             'cash_received' => 'பெற்ற தொகை',
             'wallet_used' => 'வாலட்டில் இருந்து',
             'wallet_added' => 'வாலட்டில் சேர்க்கப்பட்டது',
@@ -705,10 +711,13 @@
             'received' => 'பெற்றவர்',
             'reference' => 'குறிப்பு எண்',
             'notes' => 'குறிப்புகள்',
-            'balance' => 'கட்டணத்திற்குப் பின் பில் மீதி',
+            'balance' => 'கட்டணத்திற்குப் பின் நிலுவைப் பில் மீதி',
             'section_customer' => 'வாடிக்கையாளர் விவரங்கள்',
             'section_payment' => 'கட்டண விவரங்கள்',
+            'section_bills' => 'பில்களுக்கு பயன்படுத்தியது',
             'section_settlement' => 'செட்டில்மென்ட் சுருக்கம்',
+            'bill_applied' => 'பயன்படுத்தியது',
+            'bill_remaining' => 'தற்போதைய பில் மீதி',
             'thanks' => 'உங்கள் கட்டணத்திற்கு நன்றி.',
             'contact' => 'இந்த ரசீதை உங்கள் பதிவுகளுக்காக வைத்திருங்கள்.',
             'generated' => 'உருவாக்கப்பட்டது',
@@ -722,7 +731,13 @@
             ],
         ],
     ];
-    $methodKey = $payment->payment_method;
+    $collectionPayments = $payment->collectionPayments();
+    $isCollection = $collectionPayments->count() > 1;
+    $displayPayment = $collectionPayments
+        ->first(fn ($row) => $row->payment_method !== 'wallet')
+        ?? $collectionPayments->first()
+        ?? $payment;
+    $methodKey = $displayPayment->payment_method;
     $en = $labels['en'];
     $ta = $labels['ta'];
     $bi = function (string $key) use ($en, $ta): array {
@@ -733,14 +748,22 @@
     };
     $methodEn = $en['methods'][$methodKey] ?? str_replace('_', ' ', (string) $methodKey);
     $methodTa = $ta['methods'][$methodKey] ?? $methodEn;
-    $settle = $payment->bill?->settlementSummary();
-    $billBalance = $settle['bill_balance'] ?? $payment->bill?->balance_amount;
-    $walletAdded = (float) ($payment->walletAddedAmount() ?: ($settle['wallet_added'] ?? 0));
-    $cashReceived = $payment->exactPaidAmount();
-    $walletUsed = (float) ($settle['wallet_used'] ?? 0);
-    $walletBalance = (float) ($settle['wallet_balance'] ?? ($payment->customer?->wallet_balance ?? 0));
+    $cashReceived = $isCollection
+        ? $payment->collectionCashReceived()
+        : $payment->exactPaidAmount();
+    $walletAdded = round((float) $collectionPayments->sum(fn ($row) => $row->walletAddedAmount()), 2);
+    $walletUsed = $isCollection
+        ? $payment->collectionWalletUsed()
+        : round((float) ($payment->payment_method === 'wallet' ? $payment->amount : 0), 2);
+    $appliedToBills = round((float) $collectionPayments->sum('amount'), 2);
+    $openBillBalance = round((float) $collectionPayments
+        ->map(fn ($row) => (float) ($row->bill?->balance_amount ?? 0))
+        ->sum(), 2);
+    $walletBalance = round((float) ($payment->customer?->wallet_balance ?? 0), 2);
     $customer = $payment->customer;
-    $bill = $payment->bill;
+    $bill = $displayPayment->bill;
+    $receiptNumbers = $collectionPayments->pluck('receipt_number')->filter()->unique()->values();
+    $primaryReceiptNo = $displayPayment->receipt_number;
     $billPeriod = ($bill?->billing_period_from && $bill?->billing_period_to)
         ? $bill->billing_period_from->format('d M Y').' – '.$bill->billing_period_to->format('d M Y')
         : null;
@@ -878,7 +901,7 @@
         <header class="receipt-head">
             <p class="brand">{!! $biLabel('scheme') !!}</p>
             <h1 class="title">{!! $biLabel('title') !!}</h1>
-            <p class="subtitle">{{ $payment->receipt_number }} · {{ $payment->paidOnDisplay() }}</p>
+            <p class="subtitle">{{ $primaryReceiptNo }} · {{ $displayPayment->paidOnDisplay() }}</p>
             <div class="amount-block">
                 <div>
                     <p class="amount-label">{!! $biLabel('cash_received') !!}</p>
@@ -889,7 +912,7 @@
             <div class="summary-row">
                 <div class="summary-box">
                     <span class="label">{!! $biLabel('paid') !!}</span>
-                    <div class="value">LKR {{ number_format((float) $payment->amount, 2) }}</div>
+                    <div class="value">LKR {{ number_format($appliedToBills, 2) }}</div>
                 </div>
                 <div class="summary-box">
                     <span class="label">{!! $biLabel('method') !!}</span>
@@ -900,7 +923,7 @@
                 </div>
                 <div class="summary-box">
                     <span class="label">{!! $biLabel('balance') !!}</span>
-                    <div class="value">LKR {{ number_format((float) ($billBalance ?? 0), 2) }}</div>
+                    <div class="value">LKR {{ number_format($openBillBalance, 2) }}</div>
                 </div>
             </div>
         </header>
@@ -940,38 +963,16 @@
                 <div class="grid">
                     <div class="field">
                         <span class="label">{!! $biLabel('receipt') !!}</span>
-                        <div class="value">{{ $payment->receipt_number }}</div>
+                        <div class="value">{{ $receiptNumbers->implode(', ') }}</div>
                     </div>
                     <div class="field">
                         <span class="label">{!! $biLabel('date') !!}</span>
-                        <div class="value">{{ $payment->paidOnDisplay() }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('bill') !!}</span>
-                        <div class="value">{{ $bill?->bill_number ?? '—' }}</div>
+                        <div class="value">{{ $displayPayment->paidOnDisplay() }}</div>
                     </div>
                     <div class="field">
                         <span class="label">{!! $biLabel('received') !!}</span>
-                        <div class="value">{{ $payment->receivedByLabel() }}</div>
+                        <div class="value">{{ $displayPayment->receivedByLabel() }}</div>
                     </div>
-                    @if($billPeriod)
-                    <div class="field">
-                        <span class="label">{!! $biLabel('bill_period') !!}</span>
-                        <div class="value">{{ $billPeriod }}</div>
-                    </div>
-                    @endif
-                    @if($bill?->due_date)
-                    <div class="field">
-                        <span class="label">{!! $biLabel('bill_due') !!}</span>
-                        <div class="value">{{ $bill->due_date->format('d M Y') }}</div>
-                    </div>
-                    @endif
-                    @if($bill)
-                    <div class="field">
-                        <span class="label">{!! $biLabel('bill_total') !!}</span>
-                        <div class="value">LKR {{ number_format((float) $bill->total_amount, 2) }}</div>
-                    </div>
-                    @endif
                     <div class="field">
                         <span class="label">{!! $biLabel('method') !!}</span>
                         <div class="value">
@@ -979,18 +980,38 @@
                             <span class="bi-ta">{{ $methodTa }}</span>
                         </div>
                     </div>
-                    @if($payment->reference)
+                    @if($displayPayment->reference)
                     <div class="field full">
                         <span class="label">{!! $biLabel('reference') !!}</span>
-                        <div class="value">{{ $payment->reference }}</div>
+                        <div class="value">{{ $displayPayment->reference }}</div>
                     </div>
                     @endif
-                    @if(filled($payment->notes) && ! $payment->isAutoWalletCredit())
+                    @if(filled($displayPayment->notes) && ! $displayPayment->isAutoWalletCredit())
                     <div class="field full">
                         <span class="label">{!! $biLabel('notes') !!}</span>
-                        <div class="value">{{ $payment->notes }}</div>
+                        <div class="value">{{ $displayPayment->notes }}</div>
                     </div>
                     @endif
+                </div>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title">{!! $biLabel('section_bills') !!}</h2>
+                <div class="grid">
+                    @foreach($collectionPayments as $slice)
+                        @php
+                            $sliceBill = $slice->bill;
+                            [$appliedEn, $appliedTa] = $bi('bill_applied');
+                            [$remainEn, $remainTa] = $bi('bill_remaining');
+                        @endphp
+                        <div class="field full">
+                            <span class="label">{{ $sliceBill?->bill_number ?? '—' }}</span>
+                            <div class="value">
+                                <span class="bi-en">{{ $appliedEn }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainEn }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                                <span class="bi-ta">{{ $appliedTa }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainTa }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </section>
 
@@ -1003,7 +1024,7 @@
                     </div>
                     <div class="field">
                         <span class="label">{!! $biLabel('paid') !!}</span>
-                        <div class="value">LKR {{ number_format((float) $payment->amount, 2) }}</div>
+                        <div class="value">LKR {{ number_format($appliedToBills, 2) }}</div>
                     </div>
                     @if($walletAdded > 0)
                     <div class="field">
@@ -1023,7 +1044,7 @@
                     </div>
                     <div class="field">
                         <span class="label">{!! $biLabel('balance') !!}</span>
-                        <div class="value">LKR {{ number_format((float) ($billBalance ?? 0), 2) }}</div>
+                        <div class="value">LKR {{ number_format($openBillBalance, 2) }}</div>
                     </div>
                 </div>
             </section>

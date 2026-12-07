@@ -44,7 +44,7 @@
                         <th class="px-4 py-3">Customer</th>
                         <th class="px-4 py-3">Bill</th>
                         <th class="px-4 py-3">Method</th>
-                        <th class="px-4 py-3 text-right">Amount</th>
+                        <th class="px-4 py-3 text-right">Customer paid</th>
                         <th class="px-4 py-3">Receipt SMS</th>
                         <th class="px-4 py-3 text-right">Actions</th>
                     </tr>
@@ -71,8 +71,13 @@
                             </td>
                             <td class="px-4 py-3 text-gray-700">{{ str_replace('_', ' ', $payment->payment_method) }}</td>
                             <td class="px-4 py-3 text-right font-semibold text-gray-900">
-                                Rs. {{ number_format($payment->exactPaidAmount(), 2) }}
-                                @if($payment->walletAddedAmount() > 0)
+                                Rs. {{ number_format((float) ($payment->collection_cash_received ?? $payment->exactPaidAmount()), 2) }}
+                                @if(!empty($payment->is_collection_slice))
+                                    <div class="text-xs font-normal text-teal-700">
+                                        This bill Rs. {{ number_format((float) $payment->amount, 2) }}
+                                        · {{ (int) $payment->collection_parts }} bills in this payment
+                                    </div>
+                                @elseif($payment->walletAddedAmount() > 0)
                                     <div class="text-xs font-normal text-indigo-600">Bill Rs. {{ number_format($payment->amount, 2) }} · Wallet +Rs. {{ number_format($payment->walletAddedAmount(), 2) }}</div>
                                 @endif
                             </td>

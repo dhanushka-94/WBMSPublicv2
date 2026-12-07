@@ -2,6 +2,27 @@
 
 return [
     [
+        'version' => '2.6.46',
+        'date' => '8 December 2026',
+        'title' => 'Customer detail shows initial reading and opening outstanding',
+        'changes' => [
+            'Customer profile overview lists initial meter reading and initial outstanding alongside current reading and wallet.',
+            'New Starting position section shows each meter’s initial vs current reading and opening-balance bill totals (with remaining and links).',
+        ],
+    ],
+
+    [
+        'version' => '2.6.45',
+        'date' => '8 December 2026',
+        'title' => 'Customer receipt shows full amount paid across bills',
+        'changes' => [
+            'Take Payment still splits money across selected bills in the ledger, but the customer receipt (view / print / PDF) now shows the full cash paid in that collection, with a breakdown of how much went to each bill.',
+            'New collections are linked with a collection batch id so every Open/PDF from any slice of the same Take Payment opens the same customer-facing receipt.',
+            'Billing > Payments list shows Customer paid (exact collection total). Multi-bill Take Payments note how much of that total sits on the listed bill.',
+        ],
+    ],
+
+    [
         'version' => '2.6.44',
         'date' => '7 December 2026',
         'title' => 'Bilingual A5 receipt PDF with clearer office tools',
@@ -11,8 +32,8 @@ return [
             'One Download PDF action for the bilingual receipt, from the receipt page, Payments, Bill receipts, Customer payments, Operations, and Edit Payment.',
             'Receipt page Send SMS asks for confirmation first, shows if a receipt SMS was already sent (phone + time), and warns before send-again charges.',
         ],
-
     ],
+
     [
         'version' => '2.6.43',
         'date' => '2 December 2026',

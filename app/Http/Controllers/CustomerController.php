@@ -264,6 +264,18 @@ class CustomerController extends Controller
             ->where('customer_id', $customer->id)
             ->livingOverpayments()
             ->sum('amount');
+        $openingBills = $customer->bills()
+            ->orderBy('bill_date')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (Bill $bill) => $bill->isOpeningBalance())
+            ->values();
+        $startingMeters = $customer->waterMeters;
+        $startingInitialReading = $startingMeters->count() === 1
+            ? (float) $startingMeters->first()->initial_reading
+            : null;
+        $startingOpeningOutstanding = round((float) $openingBills->sum('total_amount'), 2);
+        $startingOpeningRemaining = round((float) $openingBills->sum('balance_amount'), 2);
         $financialSummary = [
             'billed' => (float) $customer->bills()->sum('total_amount'),
             'paid' => (float) $customer->bills()->sum('paid_amount'),
@@ -357,6 +369,11 @@ class CustomerController extends Controller
             'outstandingBalance',
             'lastBill',
             'currentReading',
+            'startingMeters',
+            'startingInitialReading',
+            'startingOpeningOutstanding',
+            'startingOpeningRemaining',
+            'openingBills',
             'financialSummary',
             'chartYear',
             'yearChart',

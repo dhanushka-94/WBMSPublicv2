@@ -19,6 +19,7 @@ class Payment extends Model
         'paid_on',
         'reference',
         'notes',
+        'collection_batch_id',
     ];
 
     protected $casts = [
@@ -86,6 +87,63 @@ class Payment extends Model
     public function exactPaidAmount(): float
     {
         return round((float) $this->amount + $this->walletAddedAmount(), 2);
+    }
+
+    /**
+     * All payment rows from the same Take Payment click (one per bill slice).
+     * Falls back to same-second office siblings when older rows have no batch id.
+     */
+    public function collectionPayments(): \Illuminate\Support\Collection
+    {
+        if (filled($this->collection_batch_id)) {
+            return static::query()
+                ->with(['bill', 'overpaymentEntries', 'receiver'])
+                ->where('collection_batch_id', $this->collection_batch_id)
+                ->orderBy('id')
+                ->get();
+        }
+
+        if ($this->isAutoWalletCredit() || ! $this->paid_on || ! $this->received_by) {
+            return collect([$this->loadMissing(['bill', 'overpaymentEntries', 'receiver'])]);
+        }
+
+        $siblings = static::query()
+            ->with(['bill', 'overpaymentEntries', 'receiver'])
+            ->where('customer_id', $this->customer_id)
+            ->where('received_by', $this->received_by)
+            ->where('payment_method', $this->payment_method)
+            ->where('paid_on', $this->paid_on)
+            ->where('id', '!=', $this->id)
+            ->whereNull('collection_batch_id')
+            ->whereBetween('created_at', [
+                optional($this->created_at)?->copy()->subSeconds(3) ?? now()->subSeconds(3),
+                optional($this->created_at)?->copy()->addSeconds(3) ?? now()->addSeconds(3),
+            ])
+            ->orderBy('id')
+            ->get();
+
+        if ($siblings->isEmpty()) {
+            return collect([$this->loadMissing(['bill', 'overpaymentEntries', 'receiver'])]);
+        }
+
+        return $siblings->prepend($this->loadMissing(['bill', 'overpaymentEntries', 'receiver']))->sortBy('id')->values();
+    }
+
+    /**
+     * Customer-facing total for a collection (what they paid in that Take Payment).
+     */
+    public function collectionCashReceived(): float
+    {
+        return round((float) $this->collectionPayments()
+            ->filter(fn (self $payment) => $payment->payment_method !== 'wallet')
+            ->sum(fn (self $payment) => $payment->exactPaidAmount()), 2);
+    }
+
+    public function collectionWalletUsed(): float
+    {
+        return round((float) $this->collectionPayments()
+            ->where('payment_method', 'wallet')
+            ->sum('amount'), 2);
     }
 
     /**

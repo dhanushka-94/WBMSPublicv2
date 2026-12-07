@@ -389,6 +389,7 @@ class Bill extends Model
             'paid_on' => Payment::parsePaidOn($details['paid_on'] ?? now()),
             'reference' => $details['reference'] ?? null,
             'notes' => $details['notes'] ?? null,
+            'collection_batch_id' => $details['collection_batch_id'] ?? null,
         ]);
 
         $this->lastPaymentSmsSent = !empty($details['skip_sms'])
