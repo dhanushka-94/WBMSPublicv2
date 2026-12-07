@@ -2,6 +2,28 @@
 
 return [
     [
+        'version' => '2.6.48',
+        'date' => '8 December 2026',
+        'title' => 'Payment receipt A5 landscape with authorized signature',
+        'changes' => [
+            'Payment receipt (view / print / PDF) is A5 landscape with a tighter two-column professional layout.',
+            'Receipt footer includes Received by and Authorized signature lines with space to sign, plus name/designation and date hints (English + Tamil).',
+        ],
+    ],
+
+    [
+        'version' => '2.6.47',
+        'date' => '8 December 2026',
+        'title' => 'Customer detail as a clear customer file',
+        'changes' => [
+            'Customer page is reworked top to bottom: sticky Who/Now header (with profile photo), starting snapshot, GPS/location card, one History timeline, and Tools (Pay, Wallet, Trends, Account) tucked below.',
+            'History has type filters (All, Readings, Bills, Payments, Wallet, Connection) plus search, date range, and quick year/month selectors.',
+            'Deleting a customer (Super Admin) requires solving a simple math check before it goes through.',
+            'Removed the crowded jump pills and separate readings/bills/payments tables as the main view.',
+        ],
+    ],
+
+    [
         'version' => '2.6.46',
         'date' => '8 December 2026',
         'title' => 'Customer detail shows initial reading and opening outstanding',

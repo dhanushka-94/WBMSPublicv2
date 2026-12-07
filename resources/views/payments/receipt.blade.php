@@ -77,7 +77,7 @@
             background: #fff;
         }
         .toolbar {
-            max-width: 148mm;
+            max-width: 210mm; /* A5 landscape width */
             margin: 16px auto 0;
             padding: 0 12px;
         }
@@ -263,7 +263,7 @@
             .pdf-grid { grid-template-columns: 1fr; }
         }
         .sheet {
-            max-width: 148mm; /* A5 width */
+            max-width: 210mm; /* A5 landscape width */
             margin: 16px auto 40px;
             padding: 0 12px;
         }
@@ -275,6 +275,44 @@
             box-shadow: 0 18px 40px rgba(15, 42, 51, 0.08);
             margin-bottom: 18px;
             page-break-inside: avoid;
+        }
+        .body-columns {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 14px;
+            align-items: start;
+        }
+        .body-columns .section { margin-top: 0; }
+        .signatures {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--line);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px 28px;
+        }
+        .signature-box {
+            min-height: 72px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+        .signature-line {
+            border-bottom: 1px solid #94a3b8;
+            height: 36px;
+            margin-bottom: 6px;
+        }
+        .signature-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+            font-weight: 700;
+        }
+        .signature-hint {
+            margin-top: 2px;
+            font-size: 11px;
+            color: #6b828a;
         }
         .receipt-head {
             background:
@@ -484,14 +522,17 @@
         body.thermal .amount-value { font-size: 24px; }
         body.thermal .summary-row,
         body.thermal .grid { grid-template-columns: 1fr; gap: 10px; }
+        body.thermal .body-columns { display: block; }
+        body.thermal .body-col { display: block; width: 100%; }
+        body.thermal .signatures { grid-template-columns: 1fr; }
         body.thermal .section { border-radius: 8px; }
         body.thermal .toolbar { max-width: 320px; }
         body.thermal .toolbar-panel { border-radius: 0; box-shadow: none; }
         body.thermal .pdf-grid { grid-template-columns: 1fr; }
 
         @page {
-            size: A5 portrait;
-            margin: 6mm;
+            size: A5 landscape;
+            margin: 5mm;
         }
         @media print {
             body { background: #fff; }
@@ -509,10 +550,13 @@
                 margin: 0;
                 page-break-after: avoid;
             }
+            .signatures { page-break-inside: avoid; }
         }
 
         @media (max-width: 640px) {
             .grid { grid-template-columns: 1fr; }
+            .body-columns { grid-template-columns: 1fr; }
+            .signatures { grid-template-columns: 1fr; }
             .title { font-size: 24px; }
             .amount-value { font-size: 28px; }
         }
@@ -537,45 +581,30 @@
         }
         .receipt-head {
             background: #f3f8f9;
-            padding: 12px 14px 10px;
+            padding: 8px 12px 8px;
         }
         .receipt-head::after { height: 3px; }
-        .body { padding: 10px 12px 12px; }
-        .title { font-size: 18px; }
-        .amount-value { font-size: 22px; }
-        .section { margin-top: 10px; }
-        .section-title { padding: 7px 10px; }
-        .grid { padding: 10px; gap: 8px 12px; }
-        .field { margin-bottom: 8px; }
-        .amount-block {
-            display: block;
-            margin-top: 14px;
-        }
-        .amount-block > div { display: inline-block; width: 62%; vertical-align: bottom; }
-        .badge {
-            display: inline-block;
-            float: right;
-            margin-top: 8px;
-        }
-        .summary-row { display: block; }
-        .summary-box {
-            display: inline-block;
-            width: 31%;
-            vertical-align: top;
-            margin: 0 1% 8px 0;
-            border-radius: 8px;
-        }
-        .section { border-radius: 8px; }
+        .body { padding: 8px 10px 10px; }
+        .title { font-size: 16px; }
+        .subtitle { font-size: 12px; margin-top: 4px; }
+        .brand { font-size: 11px; margin-bottom: 4px; }
+        .amount-value { font-size: 20px; }
+        .amount-label { font-size: 10px; }
+        .amount-block { margin-top: 8px; }
+        .summary-row { margin-top: 8px; gap: 6px; }
+        .summary-box { padding: 6px 8px; border-radius: 6px; }
+        .section { margin-top: 0; border-radius: 6px; }
+        .section-title { padding: 5px 8px; font-size: 11px; }
         .grid {
             display: block;
             width: 100%;
-            padding: 12px;
+            padding: 8px;
         }
         .field {
             display: inline-block;
             width: 48%;
             vertical-align: top;
-            margin: 0 1% 12px 0;
+            margin: 0 1% 8px 0;
             border-top: 0;
             padding-top: 0;
         }
@@ -583,11 +612,46 @@
             display: block;
             width: 100%;
         }
+        .label { font-size: 9px; margin-bottom: 2px; }
+        .value { font-size: 12px; }
+        .body-columns {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+            border-spacing: 8px 0;
+            margin: 0 -4px;
+        }
+        .body-col {
+            display: table-cell;
+            width: 50%;
+            vertical-align: top;
+        }
         .footer {
             display: block;
             clear: both;
+            margin-top: 8px;
+            padding-top: 8px;
         }
-        .footer > div { margin-top: 4px; }
+        .footer > div { margin-top: 2px; }
+        .signatures {
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-spacing: 16px 0;
+        }
+        .signature-box {
+            display: table-cell;
+            width: 50%;
+            vertical-align: bottom;
+            min-height: 56px;
+            padding: 0 4px;
+        }
+        .signature-line {
+            height: 28px;
+            margin-bottom: 4px;
+        }
         .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", DejaVu Sans, sans-serif; }
         .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif; }
         @endif
@@ -633,6 +697,10 @@
             'thanks' => 'Thank you for your payment.',
             'contact' => 'Keep this receipt for your records.',
             'generated' => 'Generated',
+            'received_signature' => 'Received by (signature)',
+            'authorized_signature' => 'Authorized signature',
+            'signature_name' => 'Name / designation',
+            'signature_date' => 'Date',
             'methods' => [
                 'cash' => 'Cash',
                 'bank_transfer' => 'Bank transfer',
@@ -677,6 +745,10 @@
             'thanks' => 'ඔබගේ ගෙවීමට ස්තූතියි.',
             'contact' => 'මෙම රිසිට්පත ඔබේ වාර්තා සඳහා තබාගන්න.',
             'generated' => 'නිකුත් කළේ',
+            'received_signature' => 'ලබාගත්තේ (අත්සන)',
+            'authorized_signature' => 'අධිකාරී අත්සන',
+            'signature_name' => 'නම / තනතුර',
+            'signature_date' => 'දිනය',
             'methods' => [
                 'cash' => 'මුදල්',
                 'bank_transfer' => 'බැංකු මාරුව',
@@ -721,6 +793,10 @@
             'thanks' => 'உங்கள் கட்டணத்திற்கு நன்றி.',
             'contact' => 'இந்த ரசீதை உங்கள் பதிவுகளுக்காக வைத்திருங்கள்.',
             'generated' => 'உருவாக்கப்பட்டது',
+            'received_signature' => 'பெற்றவர் (கையொப்பம்)',
+            'authorized_signature' => 'அங்கீகரிக்கப்பட்ட கையொப்பம்',
+            'signature_name' => 'பெயர் / பதவி',
+            'signature_date' => 'தேதி',
             'methods' => [
                 'cash' => 'ரொக்கம்',
                 'bank_transfer' => 'வங்கி பரிமாற்றம்',
@@ -874,14 +950,14 @@
         <div class="toolbar-section">
             <div class="toolbar-section-head">
                 <h3 class="toolbar-section-title">2. Download PDF</h3>
-                <p class="toolbar-section-help">One A5 PDF with English and Tamil on the same receipt.</p>
+                <p class="toolbar-section-help">One A5 landscape PDF with English and Tamil on the same receipt.</p>
             </div>
-            <a class="pdf-card recommended" href="{{ route('payments.pdf', $payment) }}" title="Download bilingual A5 receipt PDF">
+            <a class="pdf-card recommended" href="{{ route('payments.pdf', $payment) }}" title="Download bilingual A5 landscape receipt PDF">
                 <div class="pdf-card-top">
                     <span class="pdf-card-lang">English + Tamil</span>
-                    <span class="pdf-card-tag">A5 PDF</span>
+                    <span class="pdf-card-tag">A5 landscape</span>
                 </div>
-                <p class="pdf-card-desc">Single A5 receipt with English labels and Tamil translation together.</p>
+                <p class="pdf-card-desc">Professional A5 landscape receipt with authorized signature space.</p>
                 <p class="pdf-card-file">receipt_…_en_ta.pdf</p>
             </a>
         </div>
@@ -930,124 +1006,143 @@
         <div class="body">
             <span class="lang-pill">English · தமிழ்</span>
 
-            <section class="section">
-                <h2 class="section-title">{!! $biLabel('section_customer') !!}</h2>
-                <div class="grid">
-                    <div class="field full">
-                        <span class="label">{!! $biLabel('customer') !!}</span>
-                        <div class="value">{{ $customer?->full_name ?: '—' }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('account') !!}</span>
-                        <div class="value">{{ $customer?->account_number ?: '—' }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('phone') !!}</span>
-                        <div class="value">{{ $customer?->formatted_phone ?: ($customer?->phone ?: '—') }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('division') !!}</span>
-                        <div class="value">{{ $customer?->division?->name ?: '—' }}</div>
-                    </div>
-                    @if($customerAddress !== '')
-                    <div class="field full">
-                        <span class="label">{!! $biLabel('address') !!}</span>
-                        <div class="value">{{ $customerAddress }}</div>
-                    </div>
-                    @endif
-                </div>
-            </section>
-
-            <section class="section">
-                <h2 class="section-title">{!! $biLabel('section_payment') !!}</h2>
-                <div class="grid">
-                    <div class="field">
-                        <span class="label">{!! $biLabel('receipt') !!}</span>
-                        <div class="value">{{ $receiptNumbers->implode(', ') }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('date') !!}</span>
-                        <div class="value">{{ $displayPayment->paidOnDisplay() }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('received') !!}</span>
-                        <div class="value">{{ $displayPayment->receivedByLabel() }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('method') !!}</span>
-                        <div class="value">
-                            <span class="bi-en">{{ $methodEn }}</span>
-                            <span class="bi-ta">{{ $methodTa }}</span>
+            <div class="body-columns">
+                <div class="body-col">
+                    <section class="section">
+                        <h2 class="section-title">{!! $biLabel('section_customer') !!}</h2>
+                        <div class="grid">
+                            <div class="field full">
+                                <span class="label">{!! $biLabel('customer') !!}</span>
+                                <div class="value">{{ $customer?->full_name ?: '—' }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('account') !!}</span>
+                                <div class="value">{{ $customer?->account_number ?: '—' }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('phone') !!}</span>
+                                <div class="value">{{ $customer?->formatted_phone ?: ($customer?->phone ?: '—') }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('division') !!}</span>
+                                <div class="value">{{ $customer?->division?->name ?: '—' }}</div>
+                            </div>
+                            @if($customerAddress !== '')
+                            <div class="field full">
+                                <span class="label">{!! $biLabel('address') !!}</span>
+                                <div class="value">{{ $customerAddress }}</div>
+                            </div>
+                            @endif
                         </div>
-                    </div>
-                    @if($displayPayment->reference)
-                    <div class="field full">
-                        <span class="label">{!! $biLabel('reference') !!}</span>
-                        <div class="value">{{ $displayPayment->reference }}</div>
-                    </div>
-                    @endif
-                    @if(filled($displayPayment->notes) && ! $displayPayment->isAutoWalletCredit())
-                    <div class="field full">
-                        <span class="label">{!! $biLabel('notes') !!}</span>
-                        <div class="value">{{ $displayPayment->notes }}</div>
-                    </div>
-                    @endif
-                </div>
-            </section>
+                    </section>
 
-            <section class="section">
-                <h2 class="section-title">{!! $biLabel('section_bills') !!}</h2>
-                <div class="grid">
-                    @foreach($collectionPayments as $slice)
-                        @php
-                            $sliceBill = $slice->bill;
-                            [$appliedEn, $appliedTa] = $bi('bill_applied');
-                            [$remainEn, $remainTa] = $bi('bill_remaining');
-                        @endphp
-                        <div class="field full">
-                            <span class="label">{{ $sliceBill?->bill_number ?? '—' }}</span>
-                            <div class="value">
-                                <span class="bi-en">{{ $appliedEn }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainEn }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
-                                <span class="bi-ta">{{ $appliedTa }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainTa }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                    <section class="section" style="margin-top: 10px;">
+                        <h2 class="section-title">{!! $biLabel('section_payment') !!}</h2>
+                        <div class="grid">
+                            <div class="field">
+                                <span class="label">{!! $biLabel('receipt') !!}</span>
+                                <div class="value">{{ $receiptNumbers->implode(', ') }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('date') !!}</span>
+                                <div class="value">{{ $displayPayment->paidOnDisplay() }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('received') !!}</span>
+                                <div class="value">{{ $displayPayment->receivedByLabel() }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('method') !!}</span>
+                                <div class="value">
+                                    <span class="bi-en">{{ $methodEn }}</span>
+                                    <span class="bi-ta">{{ $methodTa }}</span>
+                                </div>
+                            </div>
+                            @if($displayPayment->reference)
+                            <div class="field full">
+                                <span class="label">{!! $biLabel('reference') !!}</span>
+                                <div class="value">{{ $displayPayment->reference }}</div>
+                            </div>
+                            @endif
+                            @if(filled($displayPayment->notes) && ! $displayPayment->isAutoWalletCredit())
+                            <div class="field full">
+                                <span class="label">{!! $biLabel('notes') !!}</span>
+                                <div class="value">{{ $displayPayment->notes }}</div>
+                            </div>
+                            @endif
+                        </div>
+                    </section>
+                </div>
+
+                <div class="body-col">
+                    <section class="section">
+                        <h2 class="section-title">{!! $biLabel('section_bills') !!}</h2>
+                        <div class="grid">
+                            @foreach($collectionPayments as $slice)
+                                @php
+                                    $sliceBill = $slice->bill;
+                                    [$appliedEn, $appliedTa] = $bi('bill_applied');
+                                    [$remainEn, $remainTa] = $bi('bill_remaining');
+                                @endphp
+                                <div class="field full">
+                                    <span class="label">{{ $sliceBill?->bill_number ?? '—' }}</span>
+                                    <div class="value">
+                                        <span class="bi-en">{{ $appliedEn }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainEn }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                                        <span class="bi-ta">{{ $appliedTa }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainTa }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </section>
+
+                    <section class="section" style="margin-top: 10px;">
+                        <h2 class="section-title">{!! $biLabel('section_settlement') !!}</h2>
+                        <div class="grid">
+                            <div class="field">
+                                <span class="label">{!! $biLabel('cash_received') !!}</span>
+                                <div class="value">LKR {{ number_format($cashReceived, 2) }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('paid') !!}</span>
+                                <div class="value">LKR {{ number_format($appliedToBills, 2) }}</div>
+                            </div>
+                            @if($walletAdded > 0)
+                            <div class="field">
+                                <span class="label">{!! $biLabel('wallet_added') !!}</span>
+                                <div class="value">LKR {{ number_format($walletAdded, 2) }}</div>
+                            </div>
+                            @endif
+                            @if($walletUsed > 0)
+                            <div class="field">
+                                <span class="label">{!! $biLabel('wallet_used') !!}</span>
+                                <div class="value">LKR {{ number_format($walletUsed, 2) }}</div>
+                            </div>
+                            @endif
+                            <div class="field">
+                                <span class="label">{!! $biLabel('wallet_balance') !!}</span>
+                                <div class="value">LKR {{ number_format($walletBalance, 2) }}</div>
+                            </div>
+                            <div class="field">
+                                <span class="label">{!! $biLabel('balance') !!}</span>
+                                <div class="value">LKR {{ number_format($openBillBalance, 2) }}</div>
                             </div>
                         </div>
-                    @endforeach
+                    </section>
                 </div>
-            </section>
+            </div>
 
-            <section class="section">
-                <h2 class="section-title">{!! $biLabel('section_settlement') !!}</h2>
-                <div class="grid">
-                    <div class="field">
-                        <span class="label">{!! $biLabel('cash_received') !!}</span>
-                        <div class="value">LKR {{ number_format($cashReceived, 2) }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('paid') !!}</span>
-                        <div class="value">LKR {{ number_format($appliedToBills, 2) }}</div>
-                    </div>
-                    @if($walletAdded > 0)
-                    <div class="field">
-                        <span class="label">{!! $biLabel('wallet_added') !!}</span>
-                        <div class="value">LKR {{ number_format($walletAdded, 2) }}</div>
-                    </div>
-                    @endif
-                    @if($walletUsed > 0)
-                    <div class="field">
-                        <span class="label">{!! $biLabel('wallet_used') !!}</span>
-                        <div class="value">LKR {{ number_format($walletUsed, 2) }}</div>
-                    </div>
-                    @endif
-                    <div class="field">
-                        <span class="label">{!! $biLabel('wallet_balance') !!}</span>
-                        <div class="value">LKR {{ number_format($walletBalance, 2) }}</div>
-                    </div>
-                    <div class="field">
-                        <span class="label">{!! $biLabel('balance') !!}</span>
-                        <div class="value">LKR {{ number_format($openBillBalance, 2) }}</div>
-                    </div>
+            <div class="signatures">
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">{!! $biLabel('received_signature') !!}</div>
+                    <div class="signature-hint">{{ $displayPayment->receivedByLabel() }}</div>
                 </div>
-            </section>
+                <div class="signature-box">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">{!! $biLabel('authorized_signature') !!}</div>
+                    <div class="signature-hint">{!! $biLabel('signature_name') !!} · {!! $biLabel('signature_date') !!}</div>
+                </div>
+            </div>
 
             <div class="footer">
                 <div>

@@ -20,6 +20,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Carbon\Carbon;
 
 class CustomerController extends Controller
@@ -249,21 +250,20 @@ class CustomerController extends Controller
      */
     public function show(Request $request, Customer $customer): View
     {
-        $customer->load(['waterMeters.meterReadings' => function ($query) {
-            $query->latest('reading_date')->limit(5);
-        }, 'customerType', 'division', 'connectionEvents.user']);
+        $customer->load([
+            'waterMeters',
+            'customerType',
+            'division',
+            'guarantor',
+            'connectionEvents.user',
+        ]);
 
-        // Log customer view activity
         $this->logActivity('view', "Viewed customer profile for {$customer->full_name}", $customer);
 
         $activeMeters = $customer->waterMeters()->active()->get();
         $outstandingBalance = $customer->getOutstandingBalance();
         $lastBill = $customer->getLastBill();
         $currentReading = $customer->getCurrentReading();
-        $overpaidTotal = (float) WalletEntry::query()
-            ->where('customer_id', $customer->id)
-            ->livingOverpayments()
-            ->sum('amount');
         $openingBills = $customer->bills()
             ->orderBy('bill_date')
             ->orderBy('id')
@@ -276,76 +276,69 @@ class CustomerController extends Controller
             : null;
         $startingOpeningOutstanding = round((float) $openingBills->sum('total_amount'), 2);
         $startingOpeningRemaining = round((float) $openingBills->sum('balance_amount'), 2);
-        $financialSummary = [
-            'billed' => (float) $customer->bills()->sum('total_amount'),
-            'paid' => (float) $customer->bills()->sum('paid_amount'),
-            'overpaid' => $overpaidTotal,
-            'received' => round((float) $customer->bills()->sum('paid_amount') + $overpaidTotal, 2),
-            'outstanding' => (float) $outstandingBalance,
-            'overdue' => (float) $customer->bills()->where('status', 'overdue')->sum('balance_amount'),
-            'bills' => $customer->bills()->count(),
-            'payments' => $customer->payments()->count(),
-            'readings' => (int) MeterReading::query()
-                ->whereIn('water_meter_id', $customer->waterMeters()->select('id'))
-                ->count(),
-            'last_payment' => $customer->payments()->latest('paid_on')->first(),
+
+        $historyFilter = strtolower(trim((string) $request->input('history', 'all')));
+        if (! in_array($historyFilter, ['all', 'reading', 'bill', 'payment', 'wallet', 'connection'], true)) {
+            $historyFilter = 'all';
+        }
+        $historyYear = (int) $request->input('history_year', 0);
+        $historyMonth = (int) $request->input('history_month', 0);
+        $historyFrom = (string) $request->input('history_from', '');
+        $historyTo = (string) $request->input('history_to', '');
+
+        // Quick year / month selectors set the date range (unless a custom from–to is already used without them).
+        if ($historyYear >= 2000 && $historyYear <= 2100) {
+            if ($historyMonth >= 1 && $historyMonth <= 12) {
+                $monthStart = Carbon::create($historyYear, $historyMonth, 1)->startOfDay();
+                $historyFrom = $monthStart->toDateString();
+                $historyTo = $monthStart->copy()->endOfMonth()->toDateString();
+            } else {
+                $historyMonth = 0;
+                $historyFrom = Carbon::create($historyYear, 1, 1)->toDateString();
+                $historyTo = Carbon::create($historyYear, 12, 31)->toDateString();
+            }
+        } else {
+            $historyYear = 0;
+            $historyMonth = 0;
+        }
+
+        $historyFilters = [
+            'history' => $historyFilter,
+            'history_q' => trim((string) $request->input('history_q', '')),
+            'history_year' => $historyYear,
+            'history_month' => $historyMonth,
+            'history_from' => $historyFrom,
+            'history_to' => $historyTo,
         ];
+        $historyYearOptions = range(
+            max(2020, (int) optional($customer->connection_date)->year ?: (int) now()->year - 5),
+            (int) now()->year
+        );
+        $historyMonthNames = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'May', 6 => 'Jun',
+            7 => 'Jul', 8 => 'Aug', 9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec',
+        ];
+        $historyThisMonth = ['year' => (int) now()->year, 'month' => (int) now()->month];
+        $historyLastMonthDate = now()->subMonthNoOverflow();
+        $historyLastMonth = [
+            'year' => (int) $historyLastMonthDate->year,
+            'month' => (int) $historyLastMonthDate->month,
+        ];
+        $historyItems = $this->customerHistory(
+            $customer,
+            $historyFilters,
+            max(1, (int) $request->input('history_page', 1))
+        );
+
+        $tool = strtolower(trim((string) $request->input('tool', 'pay')));
+        if (! in_array($tool, ['pay', 'wallet', 'trends', 'account'], true)) {
+            $tool = 'pay';
+        }
+
         $chartYear = Carbon::now()->year;
         $yearChart = $this->currentYearMonths($customer, $chartYear);
-
-        $billFilters = [
-            'bill_q' => trim((string) $request->input('bill_q', '')),
-            'bill_status' => (string) $request->input('bill_status', ''),
-            'bill_from' => (string) $request->input('bill_from', ''),
-            'bill_to' => (string) $request->input('bill_to', ''),
-        ];
-
-        $paymentFilters = [
-            'payment_q' => trim((string) $request->input('payment_q', '')),
-            'payment_method' => (string) $request->input('payment_method', ''),
-            'payment_from' => (string) $request->input('payment_from', ''),
-            'payment_to' => (string) $request->input('payment_to', ''),
-        ];
-
-        $customerBills = $customer->bills()
-            ->with('smsNotifications')
-            ->when($billFilters['bill_q'] !== '', function ($query) use ($billFilters) {
-                $like = '%'.$billFilters['bill_q'].'%';
-                $query->where('bill_number', 'like', $like);
-            })
-            ->when($billFilters['bill_status'] !== '', fn ($query) => $query->where('status', $billFilters['bill_status']))
-            ->when($billFilters['bill_from'] !== '', fn ($query) => $query->whereDate('bill_date', '>=', $billFilters['bill_from']))
-            ->when($billFilters['bill_to'] !== '', fn ($query) => $query->whereDate('bill_date', '<=', $billFilters['bill_to']))
-            ->orderByDesc('bill_date')
-            ->orderByDesc('id')
-            ->paginate(10, ['*'], 'bills_page')
-            ->withQueryString();
-
-        $customerPayments = $customer->payments()
-            ->with(['bill:id,bill_number', 'receiver:id,name', 'overpaymentEntries', 'receiptSms'])
-            ->when($paymentFilters['payment_q'] !== '', function ($query) use ($paymentFilters) {
-                $like = '%'.$paymentFilters['payment_q'].'%';
-                $query->where(function ($search) use ($like) {
-                    $search->where('receipt_number', 'like', $like)
-                        ->orWhere('reference', 'like', $like)
-                        ->orWhereHas('bill', fn ($bill) => $bill->where('bill_number', 'like', $like));
-                });
-            })
-            ->when($paymentFilters['payment_method'] !== '', fn ($query) => $query->where('payment_method', $paymentFilters['payment_method']))
-            ->when($paymentFilters['payment_from'] !== '', fn ($query) => $query->whereDate('paid_on', '>=', $paymentFilters['payment_from']))
-            ->when($paymentFilters['payment_to'] !== '', fn ($query) => $query->whereDate('paid_on', '<=', $paymentFilters['payment_to']))
-            ->orderByDesc('paid_on')
-            ->orderByDesc('id')
-            ->paginate(10, ['*'], 'payments_page')
-            ->withQueryString();
-
-        $customerReadings = MeterReading::query()
-            ->whereIn('water_meter_id', $customer->waterMeters()->select('id'))
-            ->with(['waterMeter:id,meter_number', 'bill.smsNotifications'])
-            ->orderByDesc('reading_date')
-            ->orderByDesc('id')
-            ->paginate(12, ['*'], 'readings_page')
-            ->withQueryString();
+        $metersWithGps = $activeMeters->filter(fn ($meter) => $meter->hasLocation())->values();
+        $mapsKey = \App\Models\SystemConfiguration::googleMapsKey();
 
         $openBills = $customer->bills()
             ->where('balance_amount', '>', 0)
@@ -361,11 +354,17 @@ class CustomerController extends Controller
             ->get();
         $walletEntryCount = $customer->walletEntries()->count();
 
+        $deleteChallengeA = random_int(3, 12);
+        $deleteChallengeB = random_int(3, 12);
+        session(['customer_delete_challenge_'.$customer->id => $deleteChallengeA + $deleteChallengeB]);
+
         return view('customers.show', compact(
             'walletEntries',
             'walletEntryCount',
             'customer',
             'activeMeters',
+            'metersWithGps',
+            'mapsKey',
             'outstandingBalance',
             'lastBill',
             'currentReading',
@@ -374,16 +373,204 @@ class CustomerController extends Controller
             'startingOpeningOutstanding',
             'startingOpeningRemaining',
             'openingBills',
-            'financialSummary',
+            'historyFilter',
+            'historyFilters',
+            'historyYearOptions',
+            'historyMonthNames',
+            'historyThisMonth',
+            'historyLastMonth',
+            'historyItems',
+            'tool',
             'chartYear',
             'yearChart',
-            'customerBills',
-            'customerPayments',
-            'customerReadings',
-            'billFilters',
-            'paymentFilters',
-            'openBills'
+            'openBills',
+            'deleteChallengeA',
+            'deleteChallengeB'
         ));
+    }
+
+    /**
+     * One chronological customer file: readings, bills, payments, wallet, connection.
+     */
+    private function customerHistory(Customer $customer, array $filters, int $page, int $perPage = 25): LengthAwarePaginator
+    {
+        $filter = $filters['history'] ?? 'all';
+        $queryText = strtolower(trim((string) ($filters['history_q'] ?? '')));
+        $from = trim((string) ($filters['history_from'] ?? ''));
+        $to = trim((string) ($filters['history_to'] ?? ''));
+        $fromAt = $from !== '' ? Carbon::parse($from)->startOfDay() : null;
+        $toAt = $to !== '' ? Carbon::parse($to)->endOfDay() : null;
+
+        $items = collect();
+        $meterIds = $customer->waterMeters()->pluck('id');
+
+        if (in_array($filter, ['all', 'reading'], true) && $meterIds->isNotEmpty()) {
+            MeterReading::query()
+                ->whereIn('water_meter_id', $meterIds)
+                ->with(['waterMeter:id,meter_number', 'bill:id,bill_number'])
+                ->orderByDesc('reading_date')
+                ->orderByDesc('id')
+                ->limit(400)
+                ->get()
+                ->each(function (MeterReading $reading) use ($items) {
+                    $at = $reading->reading_date
+                        ? Carbon::parse($reading->reading_date)->startOfDay()
+                        : ($reading->created_at ?? now());
+                    $items->push([
+                        'type' => 'reading',
+                        'at' => $at,
+                        'title' => 'Meter reading',
+                        'detail' => trim(($reading->waterMeter->meter_number ?? 'Meter')
+                            .' · '.number_format((float) $reading->previous_reading, 0)
+                            .' → '.number_format((float) $reading->current_reading, 0)
+                            .' ('.number_format((float) $reading->consumption, 0).' units)'
+                            .($reading->bill ? ' · bill '.$reading->bill->bill_number : '')),
+                        'amount' => null,
+                        'units' => (float) $reading->consumption,
+                        'url' => $reading->bill ? route('bills.show', $reading->bill) : null,
+                        'sort' => $at->timestamp * 1000 + $reading->id,
+                    ]);
+                });
+        }
+
+        if (in_array($filter, ['all', 'bill'], true)) {
+            $customer->bills()
+                ->orderByDesc('bill_date')
+                ->orderByDesc('id')
+                ->limit(400)
+                ->get()
+                ->each(function (Bill $bill) use ($items) {
+                    $at = $bill->bill_date
+                        ? Carbon::parse($bill->bill_date)->startOfDay()
+                        : ($bill->created_at ?? now());
+                    $label = $bill->isOpeningBalance() ? 'Opening balance' : 'Bill';
+                    $items->push([
+                        'type' => 'bill',
+                        'at' => $at,
+                        'title' => $label.' '.$bill->bill_number,
+                        'detail' => ucfirst((string) $bill->status)
+                            .(abs((float) $bill->consumption) > 0.00001
+                                ? ' · '.number_format((float) $bill->consumption, 0).' units'
+                                : '')
+                            .' · balance Rs. '.number_format((float) $bill->balance_amount, 2),
+                        'amount' => (float) $bill->total_amount,
+                        'units' => null,
+                        'url' => route('bills.show', $bill),
+                        'sort' => $at->timestamp * 1000 + $bill->id,
+                    ]);
+                });
+        }
+
+        if (in_array($filter, ['all', 'payment'], true)) {
+            $customer->payments()
+                ->with(['bill:id,bill_number'])
+                ->orderByDesc('paid_on')
+                ->orderByDesc('id')
+                ->limit(400)
+                ->get()
+                ->each(function ($payment) use ($items) {
+                    $at = $payment->paid_on
+                        ? Carbon::parse($payment->paid_on)
+                        : ($payment->created_at ?? now());
+                    $items->push([
+                        'type' => 'payment',
+                        'at' => $at,
+                        'title' => 'Payment '.$payment->receipt_number,
+                        'detail' => ucfirst(str_replace('_', ' ', (string) $payment->payment_method))
+                            .($payment->bill ? ' · '.$payment->bill->bill_number : ''),
+                        'amount' => (float) $payment->amount,
+                        'units' => null,
+                        'url' => route('payments.receipt', $payment),
+                        'sort' => $at->timestamp * 1000 + $payment->id,
+                    ]);
+                });
+        }
+
+        if (in_array($filter, ['all', 'wallet'], true)) {
+            $customer->walletEntries()
+                ->with(['payment:id,receipt_number', 'bill:id,bill_number'])
+                ->orderByDesc('id')
+                ->limit(400)
+                ->get()
+                ->each(function (WalletEntry $entry) use ($items) {
+                    $at = $entry->created_at ?? now();
+                    $ref = $entry->payment
+                        ? 'Receipt '.$entry->payment->receipt_number
+                        : ($entry->bill ? 'Bill '.$entry->bill->bill_number : ($entry->notes ?: ''));
+                    $items->push([
+                        'type' => 'wallet',
+                        'at' => $at,
+                        'title' => $entry->reason_label,
+                        'detail' => $ref,
+                        'amount' => (float) $entry->amount,
+                        'units' => null,
+                        'url' => $entry->payment ? route('payments.receipt', $entry->payment) : ($entry->bill ? route('bills.show', $entry->bill) : null),
+                        'sort' => $at->timestamp * 1000 + $entry->id,
+                    ]);
+                });
+        }
+
+        if (in_array($filter, ['all', 'connection'], true)) {
+            $customer->connectionEvents
+                ->sortByDesc(fn (ConnectionEvent $event) => optional($event->event_date)->timestamp ?? $event->id)
+                ->take(200)
+                ->each(function (ConnectionEvent $event) use ($items) {
+                    $at = $event->event_date
+                        ? Carbon::parse($event->event_date)->startOfDay()
+                        : ($event->created_at ?? now());
+                    $items->push([
+                        'type' => 'connection',
+                        'at' => $at,
+                        'title' => ucfirst((string) $event->action),
+                        'detail' => trim(($event->reason ?: '')
+                            .($event->user?->name ? ' · '.$event->user->name : '')),
+                        'amount' => null,
+                        'units' => null,
+                        'url' => null,
+                        'sort' => $at->timestamp * 1000 + $event->id,
+                    ]);
+                });
+        }
+
+        $sorted = $items->sortByDesc('sort')->values();
+
+        if ($fromAt || $toAt) {
+            $sorted = $sorted->filter(function (array $item) use ($fromAt, $toAt) {
+                $at = $item['at'];
+                if ($fromAt && $at->lt($fromAt)) {
+                    return false;
+                }
+                if ($toAt && $at->gt($toAt)) {
+                    return false;
+                }
+
+                return true;
+            })->values();
+        }
+
+        if ($queryText !== '') {
+            $sorted = $sorted->filter(function (array $item) use ($queryText) {
+                $haystack = strtolower(trim(
+                    ($item['title'] ?? '').' '.($item['detail'] ?? '').' '.($item['type'] ?? '')
+                ));
+
+                return str_contains($haystack, $queryText);
+            })->values();
+        }
+
+        $total = $sorted->count();
+        $pageItems = $sorted->forPage($page, $perPage)->values();
+
+        return (new LengthAwarePaginator(
+            $pageItems,
+            $total,
+            $perPage,
+            $page,
+            [
+                'path' => route('customers.show', $customer),
+                'pageName' => 'history_page',
+            ]
+        ))->appends(request()->except('history_page'));
     }
 
     /**
@@ -575,8 +762,18 @@ class CustomerController extends Controller
     /**
      * Remove the specified customer from storage.
      */
-    public function destroy(Customer $customer): RedirectResponse
+    public function destroy(Request $request, Customer $customer): RedirectResponse
     {
+        $challengeKey = 'customer_delete_challenge_'.$customer->id;
+        $expected = (int) session($challengeKey);
+        $answer = (int) $request->input('delete_confirm_answer', -1);
+
+        if ($expected < 1 || $answer !== $expected) {
+            return back()->with('error', 'Delete cancelled — solve the math check correctly to confirm.');
+        }
+
+        session()->forget($challengeKey);
+
         // Check if customer has active meters or unpaid bills
         if (!auth()->user()?->isSuperAdmin()) {
             if ($customer->waterMeters()->active()->exists()) {

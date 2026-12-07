@@ -163,7 +163,7 @@ class PaymentController extends Controller
     }
 
     /**
-     * Download the bilingual payment receipt as a PDF (A5): English with Tamil on the same page.
+     * Download the bilingual payment receipt as a PDF (A5 landscape): English with Tamil on the same page.
      * Multi-bill Take Payment collections show the full customer paid amount.
      */
     public function pdf(Request $request, Payment $payment): Response
@@ -179,7 +179,7 @@ class PaymentController extends Controller
             'forPdf' => true,
             'public' => true,
             'fontDir' => $fontDir,
-        ])->setPaper('a5', 'portrait');
+        ])->setPaper('a5', 'landscape');
 
         $pdf->getDomPDF()->getOptions()->setChroot([base_path(), storage_path(), $fontDir]);
 
