@@ -182,7 +182,7 @@
                         <tbody class="bg-white divide-y divide-gray-200">
                             @foreach($overdueBills as $bill)
                                 @php
-                                    $daysOverdue = $bill->due_date->diffInDays(now());
+                                    $daysOverdue = $bill->getDaysOverdue();
                                     $priority = $daysOverdue > 90 ? 'critical' : ($daysOverdue > 60 ? 'high' : ($daysOverdue > 30 ? 'medium' : 'low'));
                                     $priorityClass = [
                                         'critical' => 'bg-red-100 text-red-800',

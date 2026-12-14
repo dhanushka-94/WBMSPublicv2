@@ -452,7 +452,9 @@ class OfficeReportController extends Controller
         $bills = Bill::with('customer')->where('balance_amount', '>', 0)->whereNotIn('status', ['cancelled', 'draft', 'paid'])->get();
         $buckets = ['0-30 days' => 0, '31-60 days' => 0, '61-90 days' => 0, 'Over 90 days' => 0];
         foreach ($bills as $bill) {
-            $days = $bill->due_date ? $bill->due_date->diffInDays(now(), false) : 0;
+            $days = $bill->due_date
+                ? (int) $bill->due_date->copy()->startOfDay()->diffInDays(now()->startOfDay(), false)
+                : 0;
             $key = match (true) {
                 $days <= 30 => '0-30 days',
                 $days <= 60 => '31-60 days',

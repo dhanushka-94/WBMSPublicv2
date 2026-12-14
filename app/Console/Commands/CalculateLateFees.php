@@ -76,7 +76,8 @@ class CalculateLateFees extends Command
             foreach ($overdueBills as $bill) {
                 try {
                     // Calculate days overdue
-                    $daysOverdue = $calculationDate->diffInDays($bill->due_date);
+                    $daysOverdue = (int) $calculationDate->copy()->startOfDay()
+                        ->diffInDays($bill->due_date->copy()->startOfDay());
                     
                     // Calculate monthly late fee (2% per month or Rs. 50 minimum)
                     $monthsOverdue = ceil($daysOverdue / 30);

@@ -2,6 +2,33 @@
 
 return [
     [
+        'version' => '2.6.51',
+        'date' => '15 December 2026',
+        'title' => 'Overdue bills show whole days only',
+        'changes' => [
+            'Overdue Bills Report Days Overdue shows whole calendar days (for example 32) instead of a long decimal from Carbon.',
+        ],
+    ],
+
+    [
+        'version' => '2.6.50',
+        'date' => '14 December 2026',
+        'title' => 'Payment receipt PDF fits one A5 landscape page',
+        'changes' => [
+            'Download PDF receipt uses a compact DomPDF table layout (inline EN/TA labels) so the bilingual receipt, bills, settlement, and signature lines stay on a single A5 landscape page.',
+        ],
+    ],
+
+    [
+        'version' => '2.6.49',
+        'date' => '14 December 2026',
+        'title' => 'Fix Tamil text in payment receipt PDF',
+        'changes' => [
+            'Payment receipt PDF no longer shows Tamil as question marks. DomPDF now uses Noto Sans Tamil at weight 400/700 only (600 was falling back to a font without Tamil glyphs).',
+        ],
+    ],
+
+    [
         'version' => '2.6.48',
         'date' => '8 December 2026',
         'title' => 'Payment receipt A5 landscape with authorized signature',

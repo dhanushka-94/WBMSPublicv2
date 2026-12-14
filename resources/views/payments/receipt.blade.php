@@ -477,7 +477,7 @@
             color: #6b828a;
         }
         .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", sans-serif; }
-        .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", sans-serif; }
+        .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", sans-serif; font-weight: 400; }
         .bi-line {
             display: block;
         }
@@ -485,23 +485,31 @@
             display: block;
             font-family: "Noto Sans", DejaVu Sans, sans-serif;
         }
+        /* DomPDF only has Tamil normal (400) + bold (700). Weight 600 falls back to ????? */
         .bi-ta {
             display: block;
             margin-top: 2px;
-            font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif;
-            font-weight: 600;
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif;
+            font-weight: 400;
             color: #3f6670;
         }
         .label .bi-ta,
         .amount-label .bi-ta,
         .section-title .bi-ta,
-        .brand .bi-ta {
+        .brand .bi-ta,
+        .value .bi-ta,
+        .signature-label .bi-ta,
+        .signature-hint .bi-ta,
+        .footer-meta .bi-ta,
+        .thanks .bi-ta {
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif;
             font-size: 0.92em;
-            font-weight: 600;
+            font-weight: 400;
             color: #5a7179;
         }
         .title .bi-ta {
             margin-top: 4px;
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif;
             font-size: 0.72em;
             font-weight: 700;
             color: #155e75;
@@ -509,6 +517,8 @@
         .badge .bi-ta {
             display: inline;
             margin-left: 4px;
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif;
+            font-weight: 400;
             color: inherit;
             font-size: 0.92em;
         }
@@ -562,98 +572,194 @@
         }
 
         @if($forPdf)
-        body {
-            background: #fff;
+        /* DomPDF: fit one A5 landscape page. Avoid flex/grid — tables only. */
+        @page { size: A5 landscape; margin: 4mm; }
+        html, body {
+            background: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: 9px;
+            line-height: 1.25;
         }
         .toolbar { display: none !important; }
         .sheet {
-            max-width: none;
-            width: 100%;
-            margin: 0;
-            padding: 0;
+            max-width: none !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }
         .receipt {
-            box-shadow: none;
+            box-shadow: none !important;
             border: 1px solid #d7e4e8;
-            border-radius: 0;
-            margin: 0;
-            page-break-inside: avoid;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            overflow: visible !important;
         }
         .receipt-head {
             background: #f3f8f9;
-            padding: 8px 12px 8px;
+            padding: 5px 8px 4px !important;
+            position: relative;
         }
-        .receipt-head::after { height: 3px; }
-        .body { padding: 8px 10px 10px; }
-        .title { font-size: 16px; }
-        .subtitle { font-size: 12px; margin-top: 4px; }
-        .brand { font-size: 11px; margin-bottom: 4px; }
-        .amount-value { font-size: 20px; }
-        .amount-label { font-size: 10px; }
-        .amount-block { margin-top: 8px; }
-        .summary-row { margin-top: 8px; gap: 6px; }
-        .summary-box { padding: 6px 8px; border-radius: 6px; }
-        .section { margin-top: 0; border-radius: 6px; }
-        .section-title { padding: 5px 8px; font-size: 11px; }
-        .grid {
-            display: block;
+        .receipt-head::after { height: 2px; }
+        .brand { font-size: 8px !important; margin: 0 0 2px !important; letter-spacing: 0.04em; }
+        .title { font-size: 12px !important; line-height: 1.15 !important; }
+        .title .bi-ta { font-size: 10px !important; margin-top: 1px !important; }
+        .subtitle { font-size: 8px !important; margin: 2px 0 0 !important; }
+        .amount-block {
+            display: table !important;
             width: 100%;
-            padding: 8px;
+            margin-top: 4px !important;
+            table-layout: fixed;
         }
-        .field {
-            display: inline-block;
-            width: 48%;
-            vertical-align: top;
-            margin: 0 1% 8px 0;
-            border-top: 0;
-            padding-top: 0;
+        .amount-block > div {
+            display: table-cell;
+            vertical-align: bottom;
+            width: 70%;
         }
-        .field.full {
-            display: block;
-            width: 100%;
+        .amount-block .badge {
+            display: table-cell !important;
+            vertical-align: middle;
+            text-align: right;
+            float: none !important;
+            width: 30%;
+            padding: 3px 6px !important;
+            font-size: 8px !important;
+            border-radius: 4px !important;
+            white-space: nowrap;
         }
-        .label { font-size: 9px; margin-bottom: 2px; }
-        .value { font-size: 12px; }
-        .body-columns {
-            display: table;
+        .amount-label { font-size: 7px !important; margin: 0 0 1px !important; }
+        .amount-value { font-size: 14px !important; line-height: 1.1 !important; }
+        .summary-row {
+            display: table !important;
             width: 100%;
             table-layout: fixed;
-            border-spacing: 8px 0;
-            margin: 0 -4px;
+            margin-top: 4px !important;
+            border-spacing: 4px 0;
+        }
+        .summary-box {
+            display: table-cell !important;
+            width: 33%;
+            vertical-align: top;
+            padding: 3px 5px !important;
+            border-radius: 3px !important;
+            margin: 0 !important;
+        }
+        .summary-box .label { font-size: 6.5px !important; }
+        .summary-box .value { font-size: 9px !important; }
+        .body { padding: 4px 6px 4px !important; }
+        .lang-pill { display: none !important; }
+        .body-columns {
+            display: table !important;
+            width: 100% !important;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 5px 0;
+            margin: 0 !important;
         }
         .body-col {
-            display: table-cell;
-            width: 50%;
-            vertical-align: top;
+            display: table-cell !important;
+            width: 50% !important;
+            vertical-align: top !important;
         }
-        .footer {
+        .section {
+            margin: 0 0 4px !important;
+            border-radius: 3px !important;
+            border: 1px solid #d7e4e8;
+            page-break-inside: avoid;
+        }
+        .section-title {
+            padding: 2px 5px !important;
+            font-size: 8px !important;
+            margin: 0 !important;
+        }
+        .grid {
+            display: table !important;
+            width: 100% !important;
+            padding: 3px 5px 2px !important;
+            border-collapse: collapse;
+        }
+        .field {
+            display: inline-block !important;
+            width: 48% !important;
+            vertical-align: top !important;
+            margin: 0 1% 3px 0 !important;
+            border-top: 0 !important;
+            padding-top: 0 !important;
+        }
+        .field.full {
+            display: block !important;
+            width: 100% !important;
+            margin: 0 0 3px 0 !important;
+        }
+        .label { font-size: 6.5px !important; margin-bottom: 0 !important; line-height: 1.2 !important; }
+        .value { font-size: 8.5px !important; font-weight: 700; line-height: 1.2 !important; }
+        .bi-en { display: block; line-height: 1.15; }
+        .bi-ta {
             display: block;
-            clear: both;
-            margin-top: 8px;
-            padding-top: 8px;
+            margin-top: 0 !important;
+            line-height: 1.15;
+            font-size: inherit;
         }
-        .footer > div { margin-top: 2px; }
         .signatures {
-            display: table;
-            width: 100%;
+            display: table !important;
+            width: 100% !important;
             table-layout: fixed;
-            margin-top: 10px;
-            padding-top: 8px;
-            border-spacing: 16px 0;
+            margin-top: 4px !important;
+            padding-top: 4px !important;
+            border-top: 1px solid #d7e4e8;
+            border-spacing: 12px 0;
+            page-break-inside: avoid;
         }
         .signature-box {
-            display: table-cell;
-            width: 50%;
-            vertical-align: bottom;
-            min-height: 56px;
-            padding: 0 4px;
+            display: table-cell !important;
+            width: 50% !important;
+            vertical-align: bottom !important;
+            min-height: 0 !important;
+            height: auto !important;
+            padding: 0 2px !important;
         }
         .signature-line {
-            height: 28px;
-            margin-bottom: 4px;
+            height: 14px !important;
+            margin-bottom: 2px !important;
+            border-bottom: 1px solid #94a3b8;
         }
-        .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", DejaVu Sans, sans-serif; }
-        .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif; }
+        .signature-label { font-size: 7px !important; }
+        .signature-hint { font-size: 7px !important; margin-top: 0 !important; }
+        .footer {
+            display: table !important;
+            width: 100%;
+            margin-top: 3px !important;
+            padding-top: 3px !important;
+            border-top: 1px solid #d7e4e8;
+            font-size: 7px !important;
+        }
+        .footer > div {
+            display: table-cell;
+            vertical-align: top;
+            margin: 0 !important;
+        }
+        .footer-meta { text-align: right; font-size: 7px !important; }
+        .thanks { font-size: 8px !important; }
+        .lang-si { font-family: "Noto Sans Sinhala", "Noto Sans", DejaVu Sans, sans-serif; font-weight: 400; }
+        .lang-ta { font-family: "Noto Sans Tamil", "Noto Sans", DejaVu Sans, sans-serif; font-weight: 400; }
+        .bi-ta,
+        .label .bi-ta,
+        .amount-label .bi-ta,
+        .section-title .bi-ta,
+        .brand .bi-ta,
+        .value .bi-ta,
+        .badge .bi-ta,
+        .signature-label .bi-ta,
+        .signature-hint .bi-ta,
+        .footer-meta .bi-ta,
+        .thanks .bi-ta {
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif !important;
+            font-weight: 400 !important;
+        }
+        .title .bi-ta {
+            font-family: "Noto Sans Tamil", DejaVu Sans, sans-serif !important;
+            font-weight: 700 !important;
+        }
         @endif
     </style>
 </head>
@@ -971,8 +1077,156 @@
 
         return '<span class="bi-en">'.e($e).'</span><span class="bi-ta">'.e($t).'</span>';
     };
+    $biInline = function (string $key) use ($bi): string {
+        [$e, $t] = $bi($key);
+
+        return '<span class="bi-en" style="display:inline">'.e($e).'</span>'
+            .' <span class="bi-ta" style="display:inline">/ '.e($t).'</span>';
+    };
 @endphp
 <div class="sheet">
+@if($forPdf)
+    {{-- Compact DomPDF table layout: one A5 landscape page --}}
+    <table class="receipt" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #d7e4e8; border-collapse:collapse;">
+        <tr>
+            <td style="background:#f3f8f9; padding:5px 8px; border-bottom:2px solid #0e7490;">
+                <table width="100%" cellspacing="0" cellpadding="0">
+                    <tr>
+                        <td width="62%" valign="top">
+                            <div class="brand" style="margin:0 0 2px;">{!! $biInline('scheme') !!}</div>
+                            <div class="title" style="font-size:13px; font-weight:700;">{!! $biInline('title') !!}</div>
+                            <div class="subtitle" style="margin-top:2px; font-size:8px; color:#5a7179;">{{ $primaryReceiptNo }} · {{ $displayPayment->paidOnDisplay() }} · English / தமிழ்</div>
+                        </td>
+                        <td width="38%" valign="top" align="right">
+                            <div class="amount-label" style="font-size:7px; text-transform:uppercase; color:#5a7179;">{!! $biInline('cash_received') !!}</div>
+                            <div class="amount-value" style="font-size:16px; font-weight:700; color:#0e7490;">LKR {{ number_format($cashReceived, 2) }}</div>
+                            <div class="badge" style="display:inline-block; margin-top:2px; padding:2px 6px; font-size:7px; background:#ecfeff; border:1px solid #a5f3fc; color:#155e75;">{!! $biInline('confirmed') !!}</div>
+                        </td>
+                    </tr>
+                </table>
+                <table width="100%" cellspacing="3" cellpadding="3" style="margin-top:4px;">
+                    <tr>
+                        <td width="33%" style="background:#fff; border:1px solid #d7e4e8;">
+                            <div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('paid') !!}</div>
+                            <div class="value" style="font-size:9px; font-weight:700;">LKR {{ number_format($appliedToBills, 2) }}</div>
+                        </td>
+                        <td width="34%" style="background:#fff; border:1px solid #d7e4e8;">
+                            <div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('method') !!}</div>
+                            <div class="value" style="font-size:9px; font-weight:700;"><span class="bi-en" style="display:inline">{{ $methodEn }}</span> <span class="bi-ta" style="display:inline">/ {{ $methodTa }}</span></div>
+                        </td>
+                        <td width="33%" style="background:#fff; border:1px solid #d7e4e8;">
+                            <div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('balance') !!}</div>
+                            <div class="value" style="font-size:9px; font-weight:700;">LKR {{ number_format($openBillBalance, 2) }}</div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:5px 6px;">
+                <table width="100%" cellspacing="4" cellpadding="0">
+                    <tr>
+                        <td width="50%" valign="top" style="border:1px solid #d7e4e8;">
+                            <div class="section-title" style="background:#f3f8f9; padding:2px 5px; font-size:8px; font-weight:700; border-bottom:1px solid #d7e4e8;">{!! $biInline('section_customer') !!}</div>
+                            <table width="100%" cellspacing="0" cellpadding="3" style="font-size:8px;">
+                                <tr>
+                                    <td width="50%"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('customer') !!}</div><div class="value" style="font-weight:700;">{{ $customer?->full_name ?: '—' }}</div></td>
+                                    <td width="50%"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('account') !!}</div><div class="value" style="font-weight:700;">{{ $customer?->account_number ?: '—' }}</div></td>
+                                </tr>
+                                <tr>
+                                    <td><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('phone') !!}</div><div class="value" style="font-weight:700;">{{ $customer?->formatted_phone ?: ($customer?->phone ?: '—') }}</div></td>
+                                    <td><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('division') !!}</div><div class="value" style="font-weight:700;">{{ $customer?->division?->name ?: '—' }}</div></td>
+                                </tr>
+                                @if($customerAddress !== '')
+                                <tr>
+                                    <td colspan="2"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('address') !!}</div><div class="value" style="font-weight:700;">{{ $customerAddress }}</div></td>
+                                </tr>
+                                @endif
+                            </table>
+                            <div class="section-title" style="background:#f3f8f9; padding:2px 5px; font-size:8px; font-weight:700; border-top:1px solid #d7e4e8; border-bottom:1px solid #d7e4e8;">{!! $biInline('section_payment') !!}</div>
+                            <table width="100%" cellspacing="0" cellpadding="3" style="font-size:8px;">
+                                <tr>
+                                    <td width="50%"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('receipt') !!}</div><div class="value" style="font-weight:700;">{{ $receiptNumbers->implode(', ') }}</div></td>
+                                    <td width="50%"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('date') !!}</div><div class="value" style="font-weight:700;">{{ $displayPayment->paidOnDisplay() }}</div></td>
+                                </tr>
+                                <tr>
+                                    <td><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('received') !!}</div><div class="value" style="font-weight:700;">{{ $displayPayment->receivedByLabel() }}</div></td>
+                                    <td><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('method') !!}</div><div class="value" style="font-weight:700;"><span class="bi-en" style="display:inline">{{ $methodEn }}</span> <span class="bi-ta" style="display:inline">/ {{ $methodTa }}</span></div></td>
+                                </tr>
+                                @if($displayPayment->reference)
+                                <tr><td colspan="2"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('reference') !!}</div><div class="value" style="font-weight:700;">{{ $displayPayment->reference }}</div></td></tr>
+                                @endif
+                                @if(filled($displayPayment->notes) && ! $displayPayment->isAutoWalletCredit())
+                                <tr><td colspan="2"><div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('notes') !!}</div><div class="value" style="font-weight:700;">{{ $displayPayment->notes }}</div></td></tr>
+                                @endif
+                            </table>
+                        </td>
+                        <td width="50%" valign="top" style="border:1px solid #d7e4e8;">
+                            <div class="section-title" style="background:#f3f8f9; padding:2px 5px; font-size:8px; font-weight:700; border-bottom:1px solid #d7e4e8;">{!! $biInline('section_bills') !!}</div>
+                            <table width="100%" cellspacing="0" cellpadding="3" style="font-size:8px;">
+                                @foreach($collectionPayments as $slice)
+                                    @php
+                                        $sliceBill = $slice->bill;
+                                        [$appliedEn, $appliedTa] = $bi('bill_applied');
+                                        [$remainEn, $remainTa] = $bi('bill_remaining');
+                                    @endphp
+                                    <tr>
+                                        <td>
+                                            <div class="value" style="font-weight:700;">{{ $sliceBill?->bill_number ?? '—' }}</div>
+                                            <div style="font-size:7.5px; color:#3f6670;">
+                                                <span class="bi-en" style="display:inline">{{ $appliedEn }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainEn }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                                                <span class="bi-ta" style="display:inline"> / {{ $appliedTa }}: LKR {{ number_format((float) $slice->amount, 2) }} · {{ $remainTa }}: LKR {{ number_format((float) ($sliceBill?->balance_amount ?? 0), 2) }}</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                <tr>
+                                    <td style="border-top:1px solid #d7e4e8; padding-top:4px;">
+                                        <div class="label" style="font-size:6.5px; color:#5a7179;">{!! $biInline('section_settlement') !!}</div>
+                                        <div style="font-size:8px; font-weight:700; margin-top:2px;">
+                                            {!! $biInline('cash_received') !!}: LKR {{ number_format($cashReceived, 2) }}
+                                            · {!! $biInline('paid') !!}: LKR {{ number_format($appliedToBills, 2) }}
+                                            @if($walletAdded > 0)· {!! $biInline('wallet_added') !!}: LKR {{ number_format($walletAdded, 2) }}@endif
+                                            @if($walletUsed > 0)· {!! $biInline('wallet_used') !!}: LKR {{ number_format($walletUsed, 2) }}@endif
+                                            · {!! $biInline('wallet_balance') !!}: LKR {{ number_format($walletBalance, 2) }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <table width="100%" cellspacing="10" cellpadding="0" style="margin-top:6px; border-top:1px solid #d7e4e8;">
+                    <tr>
+                        <td width="50%" valign="bottom" style="padding-top:10px;">
+                            <div style="border-bottom:1px solid #94a3b8; height:16px; margin-bottom:2px;"></div>
+                            <div class="signature-label" style="font-size:7px; text-transform:uppercase; color:#5a7179; font-weight:700;">{!! $biInline('received_signature') !!}</div>
+                            <div class="signature-hint" style="font-size:7px; color:#6b828a;">{{ $displayPayment->receivedByLabel() }}</div>
+                        </td>
+                        <td width="50%" valign="bottom" style="padding-top:10px;">
+                            <div style="border-bottom:1px solid #94a3b8; height:16px; margin-bottom:2px;"></div>
+                            <div class="signature-label" style="font-size:7px; text-transform:uppercase; color:#5a7179; font-weight:700;">{!! $biInline('authorized_signature') !!}</div>
+                            <div class="signature-hint" style="font-size:7px; color:#6b828a;">{!! $biInline('signature_name') !!} · {!! $biInline('signature_date') !!}</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table width="100%" cellspacing="0" cellpadding="0" style="margin-top:4px; border-top:1px solid #d7e4e8;">
+                    <tr>
+                        <td valign="top" style="padding-top:3px; font-size:7px;">
+                            <div class="thanks" style="font-weight:700;">{!! $biInline('thanks') !!}</div>
+                            <div>{!! $biInline('contact') !!}</div>
+                        </td>
+                        <td valign="top" align="right" style="padding-top:3px; font-size:7px; color:#6b828a;">
+                            {!! $biInline('generated') !!}: {{ now()->timezone(config('app.timezone'))->format('Y-m-d H:i') }}
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+@else
     <article class="receipt">
         <header class="receipt-head">
             <p class="brand">{!! $biLabel('scheme') !!}</p>
@@ -1036,7 +1290,7 @@
                         </div>
                     </section>
 
-                    <section class="section" style="margin-top: 10px;">
+                    <section class="section">
                         <h2 class="section-title">{!! $biLabel('section_payment') !!}</h2>
                         <div class="grid">
                             <div class="field">
@@ -1095,7 +1349,7 @@
                         </div>
                     </section>
 
-                    <section class="section" style="margin-top: 10px;">
+                    <section class="section">
                         <h2 class="section-title">{!! $biLabel('section_settlement') !!}</h2>
                         <div class="grid">
                             <div class="field">
@@ -1153,6 +1407,7 @@
             </div>
         </div>
     </article>
+@endif
 </div>
 
 @unless($public)

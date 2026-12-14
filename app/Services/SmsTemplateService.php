@@ -153,7 +153,7 @@ class SmsTemplateService
             'balance' => $billBalance,
             'total_due' => $customerOutstanding,
             'due_date' => $bill->due_date->format('M d, Y'),
-            'days_overdue' => (string) $bill->due_date->diffInDays(now()),
+            'days_overdue' => (string) $bill->getDaysOverdue(),
             'bill_link' => $link,
             'payment_link' => $link,
         ];

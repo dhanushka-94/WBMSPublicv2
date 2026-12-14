@@ -485,12 +485,15 @@ class Bill extends Model
         if (!$this->isOverdue()) {
             return 0;
         }
-        return Carbon::now()->diffInDays($this->due_date);
+
+        // Carbon 3 returns a float; use whole calendar days for display/logic.
+        return (int) $this->due_date->copy()->startOfDay()->diffInDays(now()->startOfDay());
     }
 
     public function getBillingPeriodDays(): int
     {
-        return $this->billing_period_from->diffInDays($this->billing_period_to) + 1;
+        return (int) $this->billing_period_from->copy()->startOfDay()
+            ->diffInDays($this->billing_period_to->copy()->startOfDay()) + 1;
     }
 
     // SMS Notification Methods

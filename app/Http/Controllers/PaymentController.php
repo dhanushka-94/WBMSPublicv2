@@ -181,7 +181,14 @@ class PaymentController extends Controller
             'fontDir' => $fontDir,
         ])->setPaper('a5', 'landscape');
 
-        $pdf->getDomPDF()->getOptions()->setChroot([base_path(), storage_path(), $fontDir]);
+        $options = $pdf->getDomPDF()->getOptions();
+        $options->setChroot([base_path(), storage_path(), $fontDir]);
+        $options->set('fontDir', $fontDir);
+        $options->set('fontCache', $fontDir);
+        $options->set('isRemoteEnabled', false);
+        $options->set('isFontSubsettingEnabled', true);
+        $options->set('defaultFont', 'Noto Sans');
+        $options->set('dpi', 96);
 
         $filename = 'receipt_'.$payment->receipt_number.'_en_ta_'.now()->format('Ymd_His').'.pdf';
 
